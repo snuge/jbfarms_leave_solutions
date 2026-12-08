@@ -1,0 +1,24 @@
+# Agent instructions — jbfarms_leave_solutions
+
+## Session start: sync with the remote first
+
+Before any other work in this repo, run:
+
+1. `git fetch origin`
+2. `git status -sb`, and compare local HEAD against `origin/main`.
+3. If behind, bring the checkout current with `git pull --rebase origin main`
+   (stash or commit local work first if the rebase asks for it).
+4. Start editing only once the tree matches `origin/main`.
+
+Why: several people and agents push straight to `main`, so a stale checkout is
+the usual cause of working on the wrong version of the site.
+
+## Repo facts
+
+- `main` is the working branch. Push directly; no review or merge queue.
+- Root app is V15 (Vite + React + TS): `npm install`, then `npm run dev`.
+  Demo login `JB1001` / `password`.
+- `archive/` holds frozen reference copies (`fileup1-2026-12-03`,
+  `v14-2026-11-29`). Do not edit them in place.
+- Never commit `node_modules`, `dist`, or zip files (covered by `.gitignore`).
+- Full version history: `VERSIONS.md`.
