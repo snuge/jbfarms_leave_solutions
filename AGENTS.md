@@ -26,3 +26,8 @@ the usual cause of working on the wrong version of the site.
   push to `main`. Do not run `npm install`, `npm run build`, or the dev server
   on this machine unless the user asks; check results with
   `gh run list` and `gh run view` instead.
+- Deploys (`.github/workflows/deploy.yml`) do NOT run on every push. A push
+  deploys only when its commit message contains `[deploy]`. To release, commit
+  with `[deploy]` in the message or trigger the workflow by hand
+  (`gh workflow run deploy.yml`). Never add `[deploy]` unless the user asks
+  for a release.
