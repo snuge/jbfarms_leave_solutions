@@ -1,0 +1,150 @@
+EVERYTHING FROM SEGUN IN THIS CHAT (JB FARMS LEAVE MANAGEMENT SYSTEM)
+=====================================================================
+Contents, in the order sent:
+  PART 1: Handwritten notes (6 photos), transcribed to text
+  PART 2: Dictated message explaining the notes and the goal
+  PART 3: Dictated message asking for the detailed V13 prompt
+  PART 4: Short follow-up messages
+
+Notes on this file:
+- Parts 2 to 4 are word for word, including the dictation's spoken-style phrasing and repetition.
+- Part 1 is a text reading of the handwriting. Words marked [?] were hard to read.
+  The notes were dated 29 Nov 2026.
+
+
+=====================================================================
+PART 1: HANDWRITTEN NOTES (TRANSCRIBED FROM 6 PHOTOS)
+=====================================================================
+Message sent with the photos: "convert to text"
+
+--- Page: To do and project goal (photo was rotated) ---
+
+To do:
+- Fix phone
+- Earnings * (today)
+- 2 polo shirts
+- Undershirts
+- 1 pair of jeans
+- Watch
+
+29 Nov 2026
+JB Farms Leave Management System (online)
+
+Goal: A system that allows employees to apply for leave, and Supervisors, Managers and HR Manager to approve leave.
+
+Entails:
+1. Application and Approval system
+2. Login security
+3. External notification on mobile and desktop/internet
+4. Leave activity record (secured)
+5. Progress bar showing where they are, depending what account it is
+
+--- Page: continued list ---
+
+6. Types of leave available and the days used and remaining
+7. Dashboard
+8. HR Admin Dashboard
+
+Changes to Main of the head [?]
+- Calendar fix
+- Mobile responsiveness: cards get cut off
+- Notification button: cards get cut off
+- Logo quality improvement on login and navbar (1)
+- Login page on mobile is trash, find better UI
+- Empty and redundant leave cards
+- Buttons are too long
+- Account profile picture round in all accounts
+- Background logo quality
+- Web app icon is trash
+- Loading. Include screen (Desktop)
+- Navbar icon position on mobile (and desktop) not centralized. Buttons and all accounts
+- Centre application card
+- (2) Number of days (1) User input not required
+- I don't think account card has enough padding
+- Supporting documents should be viewable by Supervisors and self on click
+
+--- Page: Changes to Main Desktop ---
+
+* Message and ask after Mr Mile tomorrow for ride
+
+Note: Understand every element
+
+Changes to Main Desktop check
+- Next changes to Main Mobile check
+
+Change to Main Desktop check
+- Remove sliders visibility everywhere
+- Split logins
+  - Find login page
+  - Rebuild
+  - Combine in detail (your own)
+- Remove txt account details code
+- Remove demo build
+- This is no longer a demo build
+
+Employee
+- Favicon isn't clear
+- Create SVG from logo
+- Notification card is a bit too see-through
+- Application details info is too close together. Spread out and make good use of white space to give a luxury feel. On hover, Apple [Apply?] should change to finger click, not text input. Leave types available should be clickable. Close button should be just the icon, no box, and it... [cut off]
+
+--- Page: Dashboard ---
+
+- Logo on navbar should be (clear) initials on minimized nav and full logo on hover
+
+Dashboard
+1. How can you have 20 days left of 15 day tier for Annual - fix it and any other issues like that
+2. In the Calendar card, remove that Today button but put the function on the Today icon below, so when you hit it, it goes to today. So remove that button in between the [<][>] clickers. Apply to all Calendar.
+3. Remove Employee Leave card in Employee accounts
+4. Switch My Leave Types card to the horizontal, making it the new "My Leave Balance (2026)", removing the redundant old one. Keep it on Employee accounts.
+5. There is no Maternity Leave for men obviously. Create a fix for that. Something to do with adding Gender to registration.
+6. Filter button card doesn't have the glass effect like the rest of the cards. Fix
+
+--- Page: Create critic skill ---
+
+* Create critic skill
+- Remove box around close button everywhere
+- (Demo, crossed out)
+
+Application
+- In My Application, create progress button which on click open card with progress bar on application process showing its position in approval chain. Name and position of who the approval awaits, in setting.
+- Remove text {see email.txt}
+- Remove any text that users don't need to see. This is no longer a demo build, but the real thing [?].
+  - Notification does not need to read Info on SMTP
+  - Leave as Notifications
+    - Message
+    - Message
+  But keep the version number for now [?] so I can keep track
+- We will be using reg number instead of passwords/emails [?]
+
+--- Page: single line ---
+
+- Managers and Supervisors also have leave and should be able to view their leave balance
+
+
+=====================================================================
+PART 2: DICTATED MESSAGE (EXPLAINING THE NOTES AND THE GOAL)
+=====================================================================
+(Sent as text after the notes were transcribed. Verbatim.)
+
+Okay, just to give clarity on the this thing, to-do list is not part of it. I'm trying to create a little write up for the prompt I'm trying to create for this JB Farms leave management online. Okay, this a system that allows employees to apply for leave and supervisors and managers and HR managers to approve leave. That's correct. It entails application and approval system, login security, external location on mobile and desktop, internal and external, So basically, I'm trying to say that okay, on the web app once installed, you need to get notifications. Wow, let's when your phone is switched off, get that beep. Oh, there's a notification on your system to a notification that okay, this particular desktop web app, there's somebody has applied for something. You get a beep. Leave activity record, leave activity record obviously, so that you can store and look back at people's leave that rating. And I don't know how you can do it so that it is secure, so that no matter when or no matter nothing can ever affect that record, how it can be stored. So that's important. A progress bar showing where they are exactly. Progress bar showing where the approval is at, depending on the account obviously. So maybe when it's an employee, you can see that okay, it is at supervisor, it is at manager, it is at HR manager. You get something like that. So types of leave available and the days used remaining obviously. Dashboard for everybody, and the HR admin dashboard for the HR officers that's already there. The calendar fix. Well, the fix for the calendar, I'm thinking okay, maybe it will be different colors for different people, slightly different colors for slightly different people, so that you can differentiate between the different dots on that calendar. The different dots on that calendar, so slightly different colors, because there might be a lot of people, so slightly different colors. If there are not that many people, you can have we get strongly different colors, we get distinctive colors, so that you can differentiate between the people that you can see that okay, this person is on this calendar, so that you won't. At that time, I thought the calendar had just broken, but yeah, the mobile responsiveness. Yeah, I'll add some pictures to show that on the mobile responsivity, it gets cut off. The bento cards gets cut off, and I can't even scroll to the left to see it. Scroll to the right to see it rather. Off the top of my head right now, I just remember that the notification card gets shifted to the left when I tap it. And it does not show at all. So rather than that, maybe it can do like a pop-up. You get like a pop-up when you hit notification, or it can hover over it like normal, but just fix it. When you check it, you fix it. um Yeah, the notification button gets cut off. The logo quality improvements. Yeah, improve the logo quality. Logo quality looks horrible. So maybe you can the Word document that exists there, maybe you can change it to an SVG so that it retains its quality in both the login page, the background, and the navbar logo. The navbar logo on hover should be the full JB Farms Limited logo, and then on um when it's minimized, obviously it should be the initials. Um Remove empty and redundant leave cards. The buttons are too long, so I want smaller pale buttons, so I'll apply that to everything, the sign up button, the login button. yeah yeah, that's exactly. So the account profile picture, I'll add an image of what it is. It is looking like an oval, so it should be circular. The web app icon, exactly. The web app icon looks horrible, so fix that. It should be clear. It should be crisp. It should be JB, the initials JB. So try and find a fix for that. The loading screen, there should be a short loading screen to allow the page to load up beforehand, and then when it loads into the screen, it has that perfect animation moving. The navbar icon position. Navbar icon, exactly. Navbar icon position. On every account, they should be centralized, as in the middle, around the middle of the screen, and equally spaced, so that there's not too much space at the bottom, like just imbalanced at the bottom. It should be centralized and spread out a bit, equal spaces, just to make it look aesthetic. On both the desktop and on mobile, and it should be applied to all the accounts, all the buttons everywhere. The application card in my application should be centralized. The application card in the application tab should be centralized. In the apply for leave, it should be number one. You should just write use a we can write like number one. You get a little green number one, start date. Number two will now be the number of days, the input field for number of days, so they can input 5, 3, whatever. And then below that will now be the third one, which will be end date, but it should be grayed out or something that indicates that user input is not required here. um I don't think in the notification card, I don't think there's enough carding around it to when there's a lot of writing in that notification box, it starts to overlap into the next notification. So give it a padding around it, so that there's no spacing between everything, and they can clearly see the difference. The account card, exactly. The account card also does not have enough padding. The account card, I think, also does not have enough padding. Supporting documents should be able to be viewed by everybody above the employee, including the employee. They should be able to check what they have put up. So once it has been sent to the next person, they should usually check it that okay, this document, they click it, they say okay, this is the document that they put up. They say okay, this is the document that they put up. And remove visible sliders, remove the visible scroll bars rather, remove the visibilities of the scroll bars everywhere. Split the logins. Now I want it, this is no longer a demo, I want it to be the actual site. Like this is the actual function in everything. Remove all those demo buttons, that txt, that anything that has to do with demo in it, just remove it, exactly. um So yeah, remove that txt account details link, remove that demo build text, blah blah blah. This is no longer a demo build. The favicon isn't clear. So from that logo, create an SVG. The notification card is a bit too see-through. Exactly, the notification card is a bit see-through. It's a bit too see-through rather. So I'll make it a bit more opaque, so that it can be clearly differentiated from the background, and the text doesn't get all jumbled up with what is behind it. Application details info is too close together. Yeah, the account details info is too close together. Spread out and make good use of white space to give a luxury feel. On hover, apply should change to a finger click. Yeah, on hover, apply should change to finger click, not text input. Leave type, that I'm talking about the pointer. So leave type available should be clickable, exactly. I'm talking about inside that account details. Close button should just be the icon, the X icon, no box around it. No box around it. Yeah, no box around it. And apply that to every icon, every X icon that I can find. The logo of the exact logo on the navbar should be clear, initials or minimize nav, and full logo on hover, obviously, dashboard, exactly. So how can you have 20 days left of a 15-day tier annual? Fix it, and any other issues like that. In the calendar card, remove the today button, but put the function in the today small circle icon. In fact, just over the whole today, in below there's a small circle icon with next to it today's rating. So just that function with that button is supposed to have put it there, but don't make it look, just leave this. When they click on it, it goes to the today. So but you can remove it from those day month shifter clickers. So just remove it from there. Apply to all calendars. Remove employee leave card in employee accounts. Remove the employee leave card in employee accounts. Switch my leave type cards to horizontal. making it the new my leave balance 2026, removing the redundant old one, keep it on employee accounts. There's no maternity leave for men, obviously. Create a fix for that, something to do with adding gender to registration. Filter button card does not have the glass effect like the rest of the cards. Fix it. This is a separate request. Go online and find a critique skill, or create a critique skill. Create a critique skill. Go online and find a critique skill, or create a critique skill by yourself, or add both of them. Um, Yes, this is one guy, demo account, blah blah blah. Um, In my application, create a progress button with which on click create a progress button which on click opens a card with the progress bar on the application process, showing its position in the approval chain. Name and position of who the approval awaits, insert of who the approval awaits. Remove text in settings. Remove text, see email txt. Remove any text that user does not need to see. This is no longer a demo build, but the real thing. Notification does not need to read info on SMTP. Leave as notification, then message, But keep the version number for now, so I can keep track of the build we are at. We will be using reg number instead of passwords. We'll be using reg number instead of passwords. Sorry, we'll be using reg number instead of emails. So it should be reg numbers, and I think the reg number is like something like JB1847, for example, and then the password will be password, but it will be able you're able to change it by yourself once you log in. And then when you change it, exactly it becomes your password that you change it to. Managers and supervisors also have leave and should be able to view their leave balance. When they log into their site, log into their accounts as managers or supervisors or HR managers. Okay, so now the prompt is so what I'm trying to use is take everything I have said now and take what you have read off the paper and what you have deciphered here, and the I know that I'm trying to create a just write it out first. Write this out, combine everything and write it out clearly.
+
+
+=====================================================================
+PART 3: DICTATED MESSAGE (REQUEST FOR THE V13 PROMPT)
+=====================================================================
+(Verbatim.)
+
+Now, now I want you to create a very detailed prompt that I can use and put into my Muse Code CLI. The idea is I'm trying to create an online leave management system for a company. These are the details I want. Use this to create that prompt. This is what I want to. This is where I'm headed to. So make it as detailed as possible based on what I've written. I've told you here. Um, yeah, Exactly. So even including the critique skill, um, just make it as detailed as possible. You are obviously a senior software engineer. You know what you have to do. Um, so go ahead, create that prompt. And it is I already have something I'm building on top of. So these are like improvements that I'm trying to add on to. So go ahead. And this would be call it V13.
+
+
+=====================================================================
+PART 4: SHORT FOLLOW-UP MESSAGES
+=====================================================================
+(Verbatim, in order.)
+
+1. txt file
+
+2. put everything in this chat that has come from me in a txt file
+
+3. continue btw im feeding this to my agent
