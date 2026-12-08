@@ -22,3 +22,7 @@ the usual cause of working on the wrong version of the site.
   `v14-2026-11-29`). Do not edit them in place.
 - Never commit `node_modules`, `dist`, or zip files (covered by `.gitignore`).
 - Full version history: `VERSIONS.md`.
+- Builds and checks run on GitHub Actions (`.github/workflows/ci.yml`) on every
+  push to `main`. Do not run `npm install`, `npm run build`, or the dev server
+  on this machine unless the user asks; check results with
+  `gh run list` and `gh run view` instead.
