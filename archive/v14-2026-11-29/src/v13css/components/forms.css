@@ -1,0 +1,4 @@
+/* JB Farms v12: css//components//forms.css - form controls. */
+form.pad{padding:22px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+label.f{display:grid;gap:5px;font-size:12px;font-weight:600;color:#40534a}label.f input,label.f select,label.f textarea{border:1px solid #dbe7e0;border-radius:9px;padding:9px;background:#fff;color:var(--ink)}
+label.f textarea{resize:vertical;min-height:70px}

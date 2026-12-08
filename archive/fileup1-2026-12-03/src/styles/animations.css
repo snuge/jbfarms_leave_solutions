@@ -1,0 +1,40 @@
+/* css/animations.css */
+/* JB Farms v12: css/animations.css - keyframes, entrances, transitions. */
+/* Motion: fade in/out */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes popIn{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.loginwrap{animation:fadeIn .35s ease both}
+.logincard{animation:fadeUp .45s cubic-bezier(.22,.8,.3,1) both}
+.fade-out{animation:fadeOut .28s ease both!important;pointer-events:none}
+#appShell.enter{animation:fadeIn .35s ease both}
+#appShell.enter main{animation:fadeUp .4s cubic-bezier(.22,.8,.3,1) both}
+.view.active{animation:none}
+.view.active.view-exit{animation:fadeOut .28s ease both}
+@keyframes cardFadeIn{0%{opacity:0;filter:blur(10px);transform:translateY(6px)}100%{opacity:1;filter:blur(0);transform:translateY(0)}}
+@keyframes cardFadeOut{from{opacity:1;filter:blur(0);transform:translateY(0)}to{opacity:0;filter:blur(6px);transform:translateY(6px)}}
+.view.view-exit .card{animation:none}
+@keyframes dropIn{0%{opacity:0;transform:translateY(-36px) scale(.985);box-shadow:0 28px 36px rgba(30,60,45,.03)}42%{opacity:1;transform:translateY(0) scale(1);box-shadow:0 3px 9px rgba(30,60,45,.16)}60%{transform:translateY(-6px);box-shadow:0 12px 20px rgba(30,60,45,.08)}76%{transform:translateY(2px);box-shadow:0 2px 5px rgba(30,60,45,.11)}90%{transform:translateY(-1px);box-shadow:0 4px 9px rgba(30,60,45,.07)}100%{opacity:1;transform:translateY(0) scale(1);box-shadow:0 1px 4px rgba(30,60,45,.05)}}
+@keyframes dropRow{0%{opacity:0;transform:translateY(-14px)}50%{opacity:1;transform:translateY(0)}72%{transform:translateY(-3px)}100%{opacity:1;transform:translateY(0)}}
+@keyframes dashIn{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
+@keyframes greetFade{0%{opacity:0}100%{opacity:1}}
+#view-dashboard.active.seq .card{animation:dashIn var(--dur-base) var(--ease) both;will-change:opacity,transform}
+.view.active tbody tr{animation:none}
+.title-swap{animation:fadeUp .3s ease both}
+.nav{transition:background .2s ease,color .2s ease,transform .15s ease}.nav:active{transform:scale(.98)}
+dialog[open]{animation:popIn .25s cubic-bezier(.22,.8,.3,1) both}dialog::backdrop{animation:fadeIn .25s ease both}
+.notifpop.open{animation:popIn .22s ease both}
+#toast{display:block;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .3s ease,transform .3s ease}
+#toast.show{opacity:1;transform:translateY(0)}
+#greeting{display:flex;gap:8px;align-items:center;background:var(--deep);color:#fff;border-radius:999px;padding:0 14px 0 6px;margin:0 auto;max-height:0;width:fit-content;max-width:min(92vw,540px);overflow:hidden;opacity:0;transform:translateY(-8px) scale(.96);pointer-events:none;box-shadow:0 10px 24px rgba(11,77,54,.22);transition:opacity .4s ease,transform .4s ease,max-height .4s ease,padding .4s ease,margin .4s ease}
+@keyframes greetIn{0%{opacity:0;filter:blur(12px);transform:translateY(-16px) scale(.9)}55%{opacity:1;filter:blur(0);transform:translateY(2px) scale(1.03)}75%{transform:translateY(-1px) scale(.99)}100%{opacity:1;filter:blur(0);transform:translateY(0) scale(1)}}
+#greeting.show{opacity:1;transform:translateY(0) scale(1);max-height:56px;padding:6px 14px 6px 6px;margin:0 auto 14px;animation:greetIn .3s var(--ease) both}
+#greeting .greet-ic{width:28px;height:28px;border-radius:50%;background:var(--teal);display:grid;place-items:center;font-weight:800;font-size:11px;flex:0 0 28px}
+#greeting>div:last-child{display:flex;align-items:baseline;gap:6px;min-width:0}
+#greeting strong{font-size:12.5px;letter-spacing:-.01em;white-space:nowrap}#greeting p{margin:0;color:#cfe8d8;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px}
+#loginErr{animation:fadeUp .25s ease both}
+.card{transition:box-shadow .2s ease}
+.btn,.sq,.day,.approveBtn{transition:background-color .15s ease,color .15s ease,transform .15s ease}
+.btn:active,.sq:active{transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}#greeting.show{animation:greetFade .1s ease-out both}#view-dashboard.active.seq .card{animation:greetFade .1s ease-out both}}

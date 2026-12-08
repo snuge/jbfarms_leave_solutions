@@ -1,0 +1,18 @@
+/* JB Farms v12: css/pages/login.css - login. */
+.loginwrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:#d9e6dd}
+.logincard{background:#fff;border-radius:20px;box-shadow:0 10px 34px rgba(30,60,45,.12);width:min(920px,94vw);display:grid;grid-template-columns:1.05fr .95fr;overflow:hidden}
+.loginleft{background:linear-gradient(150deg,#eef5ee,#d8e9de);color:#123c2b;padding:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.loginleft img{width:min(220px,64%);height:auto;display:block}
+.loginright{padding:28px}
+.loginright .f input,.loginright .f select{font-size:14px;padding:11px 12px}
+@media(max-width:640px){
+.loginwrap{padding:12px;place-items:start center;padding-top:max(20px,env(safe-area-inset-top))}
+.logincard{width:100%;border-radius:18px}
+.loginleft{padding:22px 18px}.loginleft img{width:min(150px,52%)}
+.loginright{padding:22px 18px}
+.loginright .f input,.loginright .f select{font-size:16px;padding:12px;min-height:44px}
+#loginForm .btn{min-height:44px}
+}
+.demo{display:grid;gap:8px;margin-top:14px}.demo button{text-align:left;border:1px solid var(--line);background:#f7f8f7;border-radius:10px;padding:10px 12px}
+.warn{background:#fef3c7;border:1px solid var(--amber);color:#92400e;padding:10px 14px;border-radius:10px;margin-bottom:12px;font-size:13px;display:none}
+.empty{padding:22px;text-align:center;color:var(--mut2)}
+.chip{display:inline-block;background:#f0f5f1;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:600}

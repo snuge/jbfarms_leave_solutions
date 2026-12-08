@@ -1,0 +1,8 @@
+/* JB Farms v12: css/tokens.css - design tokens, fonts, motion durations. */
+/* JB Farms v12: Inter is vendored (assets/vendor/inter-latin.woff2,
+   variable 100-900, SIL OFL 1.1 - see THIRD-PARTY-NOTICES.md).
+   No runtime CDN: the app works fully offline. */
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(/vendor/inter-latin.woff2) format('woff2')}
+
+:root{--teal:#1fb69e;--teal2:#17b193;--teal3:#22bfa5;--deep:#0b4d36;--deep2:#0e4d38;--jb:#2f9e1f;--jb2:#6ac81e;--lime:#e9f4cd;--lime2:#eef4d9;--lime3:#e8f3cf;--ink:#1c2a24;--mut:#66766e;--mut2:#8a9a91;--red:#f04438;--amber:#f59e0b;--line:#e5ede7;--card:#fff;--focus:#0f766e;--teal-900:#134e4a;--teal-700:#0f766e;--teal-800:#115e59;--lime-accent:#a3e635;--surface:#ffffff;--canvas:#f7f8f7}
+:root{--dur-fast:150ms;--dur-base:250ms;--dur-slow:400ms;--ease:cubic-bezier(.22,.8,.3,1)}

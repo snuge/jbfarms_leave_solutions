@@ -1,0 +1,116 @@
+export type Role = 'EMPLOYEE' | 'SUPERVISOR' | 'MANAGER' | 'HR_MANAGER' | 'HR_OFFICER';
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  title: string;
+  dept: string;
+  role: Role;
+  supervisorId: number | null;
+  isGM?: boolean;
+  active: boolean;
+  gender: 'Female' | 'Male' | '';
+  employmentStatus: string;
+  dateJoined: string;
+  annualTier: 10 | 15 | 20;
+  reg_number: string;
+  passwordHash: string;
+  must_change_password: boolean;
+  staffId: string;
+  photo: string | null;
+  prefs: { sound: boolean };
+}
+
+export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+
+export interface TrailEntry {
+  step: string;
+  userId: number | null;
+  name: string;
+  title: string;
+  action: string;
+  at: string;
+  comment: string;
+}
+
+export interface Leave {
+  id: number;
+  userId: number;
+  type: string;
+  start: string;
+  end: string;
+  reason: string;
+  submit: string;
+  status: LeaveStatus;
+  comment: string;
+  decidedBy: number | null;
+  decidedAt: string | null;
+  doc: string;
+  docData: string;
+  createdAt: string;
+  chain: string[];
+  stage: number;
+  trail: TrailEntry[];
+}
+
+export interface LeaveType {
+  id: number;
+  key?: string;
+  name: string;
+  color: string;
+  entitlement: number;
+  docRequired: boolean;
+  active: boolean;
+}
+
+export interface Entitlement {
+  userId: number;
+  type: string;
+  year: number;
+  days: number;
+}
+
+export interface Notification {
+  id: number;
+  userId: number;
+  title: string;
+  body: string;
+  at: string;
+  read: boolean;
+  link: { view: string; leaveId?: number } | null;
+  actor: { id: number; name: string; title: string } | null;
+}
+
+export interface AuditEntry {
+  id: number | string;
+  at: string;
+  actor: string;
+  action: string;
+  ref?: string;
+  prev?: string;
+  hash?: string;
+}
+
+export interface Email {
+  to: string;
+  subject: string;
+  body: string;
+  at: string;
+}
+
+export interface Db {
+  users: User[];
+  types: LeaveType[];
+  holidays: { date: string; name: string }[];
+  leaves: Leave[];
+  entitlements: Entitlement[];
+  departments: string[];
+  notifications: Notification[];
+  audit: AuditEntry[];
+  emails: Email[];
+  pushSubs: Array<{ userId: number | null; endpoint: string; at: string }>;
+  nextId: number;
+  seedVersion: number;
+  _ledgerHead?: string;
+}

@@ -1,0 +1,254 @@
+import { useEffect, useRef, useState } from 'react';
+import type { User } from '../types';
+import { ICONS } from '../lib/icons';
+import { esc, fmt, initials } from '../lib/core';
+import { canDecide, getDb, saveDb, useDb } from '../lib/db';
+import { leaveTargetView, runSearch, type SearchItem } from '../lib/search';
+import { navItemsFor, roleDisplay, useSession, type ViewKey } from '../state/session';
+import { useUI } from '../state/ui';
+import { Icon } from './Icon';
+
+function mark(text: string, q: string): string {
+  if (!q) return esc(text);
+  const i = text.toLowerCase().indexOf(q);
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+}
+
+export function Topbar({ user }: { user: User }) {
+  const db = useDb();
+  const { showView, setModal, view } = useUI();
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const [bellOpen, setBellOpen] = useState(false);
+  const timer = useRef<number | null>(null);
+  const nav = navItemsFor(user, ICONS);
+  const items = runSearch(db, user, nav.map((n) => ({ key: n.key, label: n.label })), q);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (document.activeElement?.tagName as string) || '';
+      if ((e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(tag)) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        document.getElementById('globalSearch')?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  function openItem(it: SearchItem) {
+    setOpen(false);
+    setQ('');
+    if (it.kind === 'page') {
+      showView(it.id as ViewKey);
+      return;
+    }
+    if (it.kind === 'person') {
+      setModal({ name: 'staff', id: Number(it.id) });
+      return;
+    }
+    const l = getDb().leaves.find((x) => x.id === it.id);
+    if (!l) return;
+    showView(leaveTargetView(l, user, canDecide(l, user)) as ViewKey, l.id);
+  }
+
+  const unread = db.notifications.filter((n) => n.userId === user.id && !n.read);
+  const mine = db.notifications.filter((n) => n.userId === user.id).slice(-10).reverse();
+
+  return (
+    <div className="top">
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+        <div>
+          <h1 id="pageTitle">{view === 'dashboard' ? 'Leave Management' : nav.find((n) => n.key === view)?.label}</h1>
+          <div className="crumb">
+            <b>{nav.find((n) => n.key === view)?.label ?? 'Leave Management'}</b>{' '}
+            <span>/ <span id="crumbPage">{nav.find((n) => n.key === view)?.label ?? 'Leave Management'}</span></span>
+          </div>
+        </div>
+      </div>
+      <div className="topright">
+        <div className="searchwrap" style={{ position: 'relative' }}>
+          <label className="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input
+              id="globalSearch" type="search" placeholder="Search anything ( / )" role="combobox"
+              aria-expanded={open} aria-controls="searchPop" autoComplete="off" value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                if (timer.current) window.clearTimeout(timer.current);
+                timer.current = window.setTimeout(() => {
+                  setOpen(true);
+                  setHi(0);
+                }, 150);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  if (items.length) setHi((h) => (h + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
+                } else if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const it = items[hi] || items[0];
+                  if (it) openItem(it);
+                } else if (e.key === 'Escape') {
+                  setOpen(false);
+                }
+              }}
+            />
+          </label>
+          {open && q.trim() ? (
+            <div id="searchPop" className="searchpop open" role="listbox" aria-label="Search results">
+              {!items.length ? (
+                <div className="srow muted">No results for &quot;{q.slice(0, 60)}&quot;</div>
+              ) : (
+                (() => {
+                  let last = '';
+                  return items.map((it, i) => {
+                    const grp = it.grp !== last ? ((last = it.grp), (<div className="sgrp" key={'g' + it.grp}>{it.grp}</div>)) : null;
+                    return (
+                      <div key={it.kind + it.id}>
+                        {grp}
+                        <div className={'srow' + (i === hi ? ' sel' : '')} role="option" onClick={() => openItem(it)}>
+                          <div>
+                            <b dangerouslySetInnerHTML={{ __html: mark(it.title, q.toLowerCase().trim()) }} /><br />
+                            <span className="muted" dangerouslySetInnerHTML={{ __html: mark(it.sub, q.toLowerCase().trim()) }} />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()
+              )}
+            </div>
+          ) : null}
+        </div>
+        <div style={{ position: 'relative' }}>
+          <button
+            className="sq" id="bellBtn" aria-label="Notifications"
+            onClick={(e) => {
+              e.stopPropagation();
+              setBellOpen((v) => !v);
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a2 2 0 003 0" /></svg>
+            <span className="dotn" id="bellCount" style={{ display: unread.length ? 'grid' : 'none' }}>{unread.length}</span>
+          </button>
+          {bellOpen ? (
+            <div className="notifpop open" id="notifPop" style={{ padding: 6 }}>
+              <div className="row" style={{ padding: '6px 10px' }}>
+                <b>Notifications</b>
+                <button className="x" aria-label="Close" onClick={() => setBellOpen(false)}>×</button>
+              </div>
+              {mine.map((n) => (
+                <div
+                  key={n.id} className={'n' + (n.read ? '' : ' unread')}
+                  {...(n.link ? { 'data-nlink': n.id, style: { cursor: 'pointer' } } : {})}
+                  onClick={() => {
+                    if (!n.link) return;
+                    const d = getDb();
+                    const t = d.notifications.find((x) => x.id === n.id);
+                    if (t) t.read = true;
+                    saveDb();
+                    setBellOpen(false);
+                    const l = n.link?.leaveId != null ? d.leaves.find((x) => x.id === n.link?.leaveId) : undefined;
+                    if (n.link?.view) {
+                      showView(n.link.view as ViewKey, l ? l.id : undefined);
+                    }
+                  }}
+                >
+                  <b>{n.title}</b><br />{n.body}<br /><span className="muted">{fmt(n.at)}</span>
+                </div>
+              ))}
+              {!mine.length ? <div className="n muted">No notifications.</div> : null}
+              <button
+                className="btn ghost" style={{ width: '100%', marginTop: 8 }}
+                onClick={() => {
+                  const d = getDb();
+                  d.notifications.forEach((n) => {
+                    if (n.userId === user.id) n.read = true;
+                  });
+                  saveDb();
+                  setBellOpen(false);
+                }}
+              >
+                Mark all read
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <div className="user" onClick={() => setModal({ name: 'staff', id: user.id })} style={{ cursor: 'pointer' }}>
+          <div className="avatar" id="topAvatar">{initials(user.name)}</div>
+          <div>
+            <strong id="topName">{user.name}</strong>
+            <small id="topRole">{roleDisplay(user)}</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Sidebar({ user }: { user: User }) {
+  const { showView, view } = useUI();
+  const nav = navItemsFor(user, ICONS);
+  return (
+    <aside id="sidebar">
+      <div className="brand">
+        <img className="brand-full" src="/assets/logo/logo-mark.png" alt="JB Farms Limited logo" />
+        <span className="brand-jb" aria-hidden="true">JB</span>
+        <small>LEAVE MANAGEMENT • V15</small>
+      </div>
+      <div id="nav">
+        {nav.map((n) => (
+          <button key={n.key} className={'nav' + (view === n.key ? ' on' : '')} data-nav={n.key} title={n.label} aria-label={n.label} onClick={() => showView(n.key)}>
+            <Icon svg={n.icon} />{n.label}{n.badge ? <span className="badge">{n.badge}</span> : null}
+          </button>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
+export function ToastHost() {
+  const { toastMsg, toastKey } = useUI();
+  return (
+    <div id="toast" role="status" className={toastMsg ? 'show' : ''} key={toastKey}>
+      {toastMsg}
+    </div>
+  );
+}
+
+export function Greeting({ user }: { user: User }) {
+  const { greetKey } = useSession();
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (greetKey === 0) return;
+    setShow(true);
+    const t1 = window.setTimeout(() => setShow(true), 180);
+    const t2 = window.setTimeout(() => setShow(false), 3200);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [greetKey]);
+  const h = new Date().getHours();
+  const g = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const sub =
+    user.isGM || user.role === 'HR_MANAGER'
+      ? 'Here is the full JB Farms leave picture for today.'
+      : user.role === 'SUPERVISOR' || user.role === 'MANAGER'
+        ? 'Your team queue and who is off today are ready.'
+        : user.role === 'HR_OFFICER'
+          ? 'Imports, records and reports are ready for today.'
+          : 'Your balances and applications are up to date.';
+  return (
+    <div id="greeting" aria-live="polite" className={show ? 'show' : ''}>
+      <div className="greet-ic" id="greetIc">{initials(user.name)}</div>
+      <div>
+        <strong id="greetTitle">{g}, {user.name.split(' ')[0]}</strong>
+        <p id="greetSub">{sub}</p>
+      </div>
+    </div>
+  );
+}

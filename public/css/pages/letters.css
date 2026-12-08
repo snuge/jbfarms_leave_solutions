@@ -1,0 +1,2 @@
+/* JB Farms v12: css/pages/letters.css - leave letter print. */
+.letter-paper{background:#fff;color:#1c2a24;border-radius:12px;padding:26px;font-size:14px;line-height:1.65}.letter-paper p{margin:0 0 12px}#printRoot{display:none}@media print{body>*{display:none!important}#printRoot{display:block!important}.letter-paper{border-radius:0;padding:0}}

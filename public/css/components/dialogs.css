@@ -1,0 +1,5 @@
+/* JB Farms v12: css/components/dialogs.css - dialogs and filter. */
+#filterDlg{width:min(420px,92vw);background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.22);padding:0}
+#filterDlg .pad{padding:22px}#filterDlg label{display:grid;gap:5px;font-size:12px;font-weight:600;color:#40534a;margin-bottom:10px}#filterDlg select{background:#f0f5f1;color:var(--ink);width:100%;border:0;border-radius:8px;padding:9px}
+#toast{position:fixed;bottom:18px;right:18px;background:var(--ink);color:#fff;padding:11px 15px;border-radius:10px;display:none;z-index:80;max-width:360px;font-size:13px}
+dialog{border:0;border-radius:16px;padding:0;width:min(620px,92vw);box-shadow:0 20px 50px rgba(0,0,0,.22)}dialog::backdrop{background:rgba(20,40,33,.45)}
