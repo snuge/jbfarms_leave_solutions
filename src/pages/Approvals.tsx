@@ -45,19 +45,19 @@ export function Approvals({ user }: { user: User }) {
                   <Badge tone="amber">{awaitingLabel(l)}</Badge>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-xl bg-gray-50 dark:bg-zinc-900 p-3">
-                  <div>
+                <div className="grid grid-cols-2 gap-3 rounded-xl bg-gray-50 dark:bg-zinc-900 p-3">
+                  <div className="min-w-0">
                     <div className="text-[10.5px] text-gray-400">Leave type</div>
                     <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mt-0.5 truncate">{l.type}</div>
                   </div>
-                  <div>
-                    <div className="text-[10.5px] text-gray-400">Period</div>
-                    <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mt-0.5 truncate">{period(l)} ({wd}d)</div>
+                  <div className="min-w-0">
+                    <div className="text-[10.5px] text-gray-400">Period ({wd} working day{wd === 1 ? '' : 's'})</div>
+                    <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mt-0.5 tabular-nums">{period(l)}</div>
                   </div>
-                  <div>
-                    <div className="text-[10.5px] text-gray-400">Submitted</div>
-                    <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mt-0.5 truncate">{fmt(l.submit)}</div>
-                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-[11px] text-gray-400 -mt-1.5">
+                  <span>Submitted {fmt(l.submit)}</span>
                 </div>
 
                 <p className="text-xs text-gray-600 dark:text-zinc-300 bg-gray-50 dark:bg-zinc-900/70 rounded-xl px-3 py-2.5 m-0 leading-relaxed">

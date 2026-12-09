@@ -56,7 +56,7 @@ export function buildSeed(): Db {
       { id: 9, userId: 59, title: 'Approval needed', body: 'Adaeze Okafor (HR Manager) submitted Annual Leave. Awaiting your approval.', at: todayISO(), read: false, actor: { id: 1, name: 'Adaeze Okafor', title: 'HR Manager' }, link: { view: 'approvals', leaveId: 10 } },
       { id: 10, userId: 16, title: 'Approved by manager', body: 'Tobi Falana (Crushing Manager) approved your Annual Leave. Next: HR Manager.', at: todayISO(), read: false, actor: { id: 14, name: 'Tobi Falana', title: 'Crushing Manager' }, link: { view: 'myapps', leaveId: 3 } },
     ],
-    audit: [{ id: 1, at: todayISO(), actor: 'System', action: 'Seed data created for JB Farms Limited v12 (59 users, 5 roles)' }],
+    audit: [{ id: 1, at: todayISO(), actor: 'System', action: 'Initial workspace data created for JB Farms Limited (59 staff, 5 roles)' }],
     emails: [
       { to: 'supervisor.ops@jbfarms.ng', subject: 'New leave request to review', body: 'Tunde Alabi applied for Annual Leave. Please review in JB Farms Leave Management.', at: todayISO() },
       { to: 'hr@jbfarms.ng', subject: 'Leave needs final approval', body: 'Olumide Bakare applied for Annual Leave. Please give final approval in JB Farms Leave Management.', at: todayISO() },

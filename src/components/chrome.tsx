@@ -306,7 +306,7 @@ export function Sidebar({
         {collapsed ? (
           <img src="/assets/logo/logo-mark.svg" alt="JB Farms" className="w-8 h-8 object-contain" />
         ) : (
-          <img src="/assets/logo/logo-full.svg" alt="JB Farms Limited" className="w-32 h-auto" />
+          <img src="/assets/logo/logo-full.svg" alt="JB Farms Limited" className="w-32 h-auto dark:brightness-125" />
         )}
       </div>
 

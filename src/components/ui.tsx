@@ -58,7 +58,7 @@ export function Button({
   className = '',
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' }) {
-  const pad = variant === 'link' ? '' : size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-xs';
+  const pad = variant === 'link' ? 'text-xs' : size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-xs';
   return (
     <button
       {...props}
