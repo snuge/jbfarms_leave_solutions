@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Leave, User } from '../types';
 import { iso, period, statusLabel, stepLabel } from '../lib/core';
-import { balance, canDecide, deptSchedule, isHoliday, nextWorkday, onLeaveToday, useDb, userById, workingDays } from '../lib/db';
+import { balance, canDecide, deptSchedule, isHoliday, nextWorkday, useDb, userById, visibleLeavesFor, workingDays } from '../lib/db';
 import { eligibleTypeKeys } from '../lib/policy';
 import { typeKeyForName } from '../lib/config';
 import { useHighlight } from '../components/highlight';
@@ -309,11 +309,12 @@ function PendingDecisionsTriage({
   );
 }
 
-function LeaveActivityChart() {
-  const db = useDb();
+function LeaveActivityChart({ user }: { user: User }) {
+  const scopedLeaves = visibleLeavesFor(user);
   const [range, setRange] = useState<'week' | '6m'>('week');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const onToday = onLeaveToday();
+  const todayStr = iso(new Date());
+  const onToday = scopedLeaves.filter((l) => l.status === 'Approved' && l.start <= todayStr && l.end >= todayStr);
 
   const now = new Date();
   let labels: string[] = [];
@@ -330,8 +331,8 @@ function LeaveActivityChart() {
       d.setDate(start.getDate() + i);
       const s = iso(d);
       labels.push(dayNames[i]);
-      approvedSeries.push(db.leaves.filter((l) => l.status === 'Approved' && l.start <= s && l.end >= s).length);
-      pendingSeries.push(db.leaves.filter((l) => l.status === 'Pending' && l.start <= s && l.end >= s).length);
+      approvedSeries.push(scopedLeaves.filter((l) => l.status === 'Approved' && l.start <= s && l.end >= s).length);
+      pendingSeries.push(scopedLeaves.filter((l) => l.status === 'Pending' && l.start <= s && l.end >= s).length);
     }
   } else {
     for (let i = 5; i >= 0; i--) {
@@ -339,12 +340,12 @@ function LeaveActivityChart() {
       const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       labels.push(d.toLocaleDateString('en-GB', { month: 'short' }));
       approvedSeries.push(
-        db.leaves
+        scopedLeaves
           .filter((l) => l.status === 'Approved' && l.start.startsWith(ym))
           .reduce((a, l) => a + workingDays(l.start, l.end, userById(l.userId)?.dept), 0),
       );
       pendingSeries.push(
-        db.leaves
+        scopedLeaves
           .filter((l) => l.status === 'Pending' && l.start.startsWith(ym))
           .reduce((a, l) => a + workingDays(l.start, l.end, userById(l.userId)?.dept), 0),
       );
@@ -486,11 +487,12 @@ export function Dashboard({ user }: { user: User }) {
   const isOfficer = user.role === 'HR_OFFICER';
   const typeColor = (name: string) => db.types.find((t) => t.name === name)?.color || '#1b6546';
 
+  const scopedLeaves = visibleLeavesFor(user);
   const allPendingForMe = db.leaves
     .filter((l) => l.status === 'Pending' && canDecide(l, user))
     .sort((a, b) => a.submit.localeCompare(b.submit));
 
-  const recentActivity = db.leaves
+  const recentActivity = scopedLeaves
     .slice()
     .sort((a, b) => b.submit.localeCompare(a.submit) || b.id - a.id)
     .slice(0, 5);
@@ -643,7 +645,7 @@ export function Dashboard({ user }: { user: User }) {
           </div>
 
           <Card className="xl:col-span-5">
-            <MonthCal cal={cal} idp="dashCal" detailId={true} />
+            <MonthCal cal={cal} idp="dashCal" detailId={true} user={user} />
           </Card>
         </div>
       </section>
@@ -697,7 +699,7 @@ export function Dashboard({ user }: { user: User }) {
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
           {recentTableCard}
-          <LeaveActivityChart />
+          <LeaveActivityChart user={user} />
         </div>
       </section>
     );
@@ -715,7 +717,7 @@ export function Dashboard({ user }: { user: User }) {
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         {recentTableCard}
-        <LeaveActivityChart />
+        <LeaveActivityChart user={user} />
       </div>
     </section>
   );

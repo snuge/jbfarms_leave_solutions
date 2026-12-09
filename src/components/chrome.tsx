@@ -35,13 +35,9 @@ const VIEW_TITLES: Record<ViewKey, string> = {
 
 export function Topbar({
   user,
-  collapsed,
-  onToggleSidebar,
   onOpenMobileNav,
 }: {
   user: User;
-  collapsed: boolean;
-  onToggleSidebar: () => void;
   onOpenMobileNav: () => void;
 }) {
   const db = useDb();
@@ -134,20 +130,6 @@ export function Topbar({
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="hidden md:grid w-8 h-8 rounded-lg border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] hover:bg-emerald-50 dark:hover:bg-white/[0.08] place-items-center text-gray-600 dark:text-zinc-300 shrink-0 transition-colors"
-        >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M9 4v16" />
-            {collapsed ? <path d="M13 10l2 2-2 2" /> : <path d="M15 10l-2 2 2 2" />}
           </svg>
         </button>
 
@@ -362,11 +344,13 @@ export function Sidebar({
   user,
   collapsed,
   mobileOpen,
+  onToggle,
   onNavigate,
 }: {
   user: User;
   collapsed: boolean;
   mobileOpen: boolean;
+  onToggle: () => void;
   onNavigate: () => void;
 }) {
   const { showView, setModal, view } = useUI();
@@ -435,25 +419,75 @@ export function Sidebar({
         collapsed ? 'w-[68px]' : 'w-[228px]'
       } ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
     >
-      {/* Crisp brand header */}
+      {/* Reformatted & spaced brand header + frameless |< / >| toggle icon right beside JB Farms Limited */}
       <div
-        onClick={() => { showView('dashboard'); onNavigate(); }}
-        className={`flex items-center gap-2.5 pb-4 mb-2.5 border-b border-white/12 cursor-pointer ${collapsed ? 'justify-center' : 'px-1.5'}`}
+        className={`pb-4 mb-3 border-b border-white/12 ${
+          collapsed ? 'flex flex-col items-center gap-3 pt-1' : 'flex items-center justify-between gap-2 pt-1 px-1.5'
+        }`}
       >
-        <div className="w-8 h-8 rounded-lg bg-white/12 grid place-items-center shrink-0">
-          <svg viewBox="0 0 140 140" fill="none" className="w-6 h-6" aria-hidden="true">
-            <circle cx="38" cy="22" r="11" fill="#ffffff" />
-            <path d="M38 48V101C38 118 28 126 15 126" stroke="#ffffff" strokeWidth="19" strokeLinecap="round" />
-            <path d="M70 24V119" stroke="#a3e635" strokeWidth="19" strokeLinecap="round" />
-            <path d="M70 76C70 58.5 82.5 46 99.5 46C117 46 129.5 60 129.5 83C129.5 106 117 120 99.5 120C82.5 120 70 107.5 70 90" stroke="#a3e635" strokeWidth="18.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </div>
-        {!collapsed ? (
-          <div className="min-w-0 leading-tight">
-            <div className="text-[14px] font-bold tracking-tight text-white">JB Farms</div>
-            <div className="text-[9.5px] font-semibold tracking-[0.14em] uppercase text-[#b5ef64]">Limited</div>
-          </div>
-        ) : null}
+        {collapsed ? (
+          <>
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              className="hidden md:grid w-7 h-7 place-items-center text-emerald-100/70 hover:text-white transition-colors bg-transparent border-0 p-0"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 7l5 5-5 5" />
+                <path d="M17 6v12" />
+              </svg>
+            </button>
+            <div
+              onClick={() => { showView('dashboard'); onNavigate(); }}
+              className="w-9 h-9 rounded-xl bg-white/12 grid place-items-center cursor-pointer shrink-0"
+              title="JB Farms Limited"
+            >
+              <svg viewBox="0 0 140 140" fill="none" className="w-6 h-6" aria-hidden="true">
+                <circle cx="38" cy="22" r="11" fill="#ffffff" />
+                <path d="M38 48V101C38 118 28 126 15 126" stroke="#ffffff" strokeWidth="19" strokeLinecap="round" />
+                <path d="M70 24V119" stroke="#a3e635" strokeWidth="19" strokeLinecap="round" />
+                <path d="M70 76C70 58.5 82.5 46 99.5 46C117 46 129.5 60 129.5 83C129.5 106 117 120 99.5 120C82.5 120 70 107.5 70 90" stroke="#a3e635" strokeWidth="18.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              onClick={() => { showView('dashboard'); onNavigate(); }}
+              className="flex items-center gap-3 min-w-0 cursor-pointer"
+            >
+              <div className="w-9 h-9 rounded-xl bg-white/12 grid place-items-center shrink-0">
+                <svg viewBox="0 0 140 140" fill="none" className="w-6 h-6" aria-hidden="true">
+                  <circle cx="38" cy="22" r="11" fill="#ffffff" />
+                  <path d="M38 48V101C38 118 28 126 15 126" stroke="#ffffff" strokeWidth="19" strokeLinecap="round" />
+                  <path d="M70 24V119" stroke="#a3e635" strokeWidth="19" strokeLinecap="round" />
+                  <path d="M70 76C70 58.5 82.5 46 99.5 46C117 46 129.5 60 129.5 83C129.5 106 117 120 99.5 120C82.5 120 70 107.5 70 90" stroke="#a3e635" strokeWidth="18.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[15.5px] font-bold tracking-[0.01em] text-white leading-none">JB Farms</div>
+                <div className="text-[9.5px] font-semibold tracking-[0.24em] uppercase text-[#b5ef64] mt-1.5 leading-none">
+                  Limited
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="hidden md:grid w-7 h-7 place-items-center text-emerald-100/65 hover:text-white transition-colors bg-transparent border-0 p-0 shrink-0"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M7 6v12" />
+                <path d="M15 7l-5 5 5 5" />
+              </svg>
+            </button>
+          </>
+        )}
       </div>
 
       {/* Compact main nav with collapsible groups + Calendar at bottom */}
@@ -466,7 +500,7 @@ export function Sidebar({
             return <div key={g.id} className="flex flex-col gap-0.5">{g.items.map((n) => renderItem(n))}</div>;
           }
           const hasActive = g.items.some((x) => x.key === view);
-          const isOpen = openGroups[g.id] ?? hasActive;
+          const isOpen = openGroups[g.id] ?? true;
           return (
             <div key={g.id} className="flex flex-col gap-0.5">
               <button

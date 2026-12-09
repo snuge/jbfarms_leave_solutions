@@ -29,9 +29,13 @@ export function runSearch(db: Db, actor: User | null, nav: NavEntry[], raw: stri
   const peoplePool = (() => {
     const all = db.users.filter((u) => u.active);
     if (actor.isGM || actor.role === 'HR_MANAGER' || actor.role === 'HR_OFFICER') return all;
-    if (actor.role === 'MANAGER' || actor.role === 'EMPLOYEE') return all.filter((u) => u.dept === actor.dept);
-    const ids = scopeFor(actor);
-    return all.filter((u) => ids.includes(u.id));
+    if (actor.role === 'MANAGER') return all.filter((u) => u.dept === actor.dept);
+    if (actor.role === 'SUPERVISOR') {
+      const ids = scopeFor(actor);
+      return all.filter((u) => ids.includes(u.id));
+    }
+    // Employees only see their own profile to protect colleague confidentiality
+    return all.filter((u) => u.id === actor.id);
   })();
   const ppl = peoplePool
     .filter((u) => ((u.name || '') + ' ' + (u.staffId || '') + ' ' + (u.email || '') + ' ' + (u.dept || '') + ' ' + (u.title || '')).toLowerCase().includes(q))

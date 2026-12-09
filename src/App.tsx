@@ -83,13 +83,12 @@ function Root() {
         user={user}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileNavOpen}
+        onToggle={toggleSidebar}
         onNavigate={() => setMobileNavOpen(false)}
       />
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
         <Topbar
           user={user}
-          collapsed={sidebarCollapsed}
-          onToggleSidebar={toggleSidebar}
           onOpenMobileNav={() => setMobileNavOpen(true)}
         />
         <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-5 lg:px-7 py-5 pb-12">
@@ -97,7 +96,7 @@ function Root() {
           {view === 'dashboard' ? <Dashboard user={user} /> : null}
           {view === 'apply' ? <Apply user={user} /> : null}
           {view === 'myapps' ? <MyApps user={user} /> : null}
-          {view === 'calendar' ? <CalendarPage /> : null}
+          {view === 'calendar' ? <CalendarPage user={user} /> : null}
           {view === 'approvals' ? <Approvals user={user} /> : null}
           {view === 'team' ? <Team user={user} /> : null}
           {view === 'employees' ? <Employees user={user} /> : null}
@@ -105,7 +104,7 @@ function Root() {
           {view === 'leavetypes' ? <LeaveTypes user={user} /> : null}
           {view === 'holidays' ? <Holidays user={user} /> : null}
           {view === 'allapps' ? <AllApps /> : null}
-          {view === 'reports' ? <Reports /> : null}
+          {view === 'reports' ? <Reports user={user} /> : null}
           {view === 'settings' ? <Settings user={user} /> : null}
         </main>
       </div>

@@ -556,3 +556,14 @@ export function verifyLedger(): { ok: boolean; at?: number | string; count?: num
   }
   return { ok: true, count: rev.length };
 }
+
+export function visibleUserIdsFor(u: User | null): number[] {
+  return scopeFor(u);
+}
+
+export function visibleLeavesFor(u: User | null): Leave[] {
+  if (!u) return [];
+  if (u.role === 'HR_MANAGER' || u.role === 'HR_OFFICER' || u.isGM) return db.leaves;
+  const ids = new Set(scopeFor(u));
+  return db.leaves.filter((l) => ids.has(l.userId));
+}
