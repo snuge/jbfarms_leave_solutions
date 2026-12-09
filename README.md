@@ -1,6 +1,6 @@
 # jbfarms_leave_solutions
 
-JB Farms leave management system, version 15. Private repo.
+JB Farms leave management system, version 15. Public repo.
 
 ## What is where
 
@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-Sign in with `JB1001` / `password` (demo account from the original bundle).
+Sign in with a demo account issued by the site owner (any seeded registration number; the default password is defined in `src/lib/config.ts` and must be changed on first login).
 
 ## Contribute
 

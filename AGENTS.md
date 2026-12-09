@@ -17,7 +17,7 @@ the usual cause of working on the wrong version of the site.
 
 - `main` is the working branch. Push directly; no review or merge queue.
 - Root app is V15 (Vite + React + TS): `npm install`, then `npm run dev`.
-  Demo login `JB1001` / `password`.
+  Demo accounts use the default password in `src/lib/config.ts`, rotated on first login; do not paste credentials into docs.
 - `archive/` holds frozen reference copies (`fileup1-2026-12-03`,
   `v14-2026-11-29`). Do not edit them in place.
 - Never commit `node_modules`, `dist`, or zip files (covered by `.gitignore`).

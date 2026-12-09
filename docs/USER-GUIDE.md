@@ -111,5 +111,5 @@ reference, dates, and sign-off block, ready for the file.
 
 The code lives at `snuge/jbfarms_leave_solutions` (branch `main`) and deploys
 from there. Every push is built and checked by GitHub Actions; the live site
-is the Vercel project connected to that repo. Demo sign-in: `JB1001` /
-`password`.
+is the Vercel project connected to that repo. Demo sign-in details are issued
+by the site owner, not published here.
