@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Db, Leave, LeaveStatus, User } from '../types';
-import { DEFAULT_PASSWORD, LEGACY_STORE_KEYS, STORE_KEY } from './config';
+import { DEFAULT_ANNUAL_TIER, DEFAULT_PASSWORD, LEGACY_STORE_KEYS, STORE_KEY } from './config';
 import { computeBalance, hashPassword, ledgerHash, normalizeReg, regForId, todayISO } from './core';
 import { buildSeed } from './seed';
 
@@ -181,12 +181,13 @@ function migratePolicy(d: Db) {
   const policy = Object.keys(want);
   d.users.forEach((u) => {
     d.types.filter((t) => t.active).forEach((t) => {
+      const targetDays = t.name === 'Annual Leave' ? (u.annualTier || DEFAULT_ANNUAL_TIER) : t.entitlement;
       const e = d.entitlements.find((x) => x.userId === u.id && x.type === t.name && x.year === y);
       if (!e) {
-        d.entitlements.push({ userId: u.id, type: t.name, year: y, days: t.entitlement });
+        d.entitlements.push({ userId: u.id, type: t.name, year: y, days: targetDays });
         changed = true;
-      } else if (policy.includes(t.name) && e.days !== t.entitlement) {
-        e.days = t.entitlement;
+      } else if (policy.includes(t.name) && e.days !== targetDays) {
+        e.days = targetDays;
         changed = true;
       }
     });
@@ -344,6 +345,11 @@ export function leaveEnd(startISO: string, days: number, dept?: string): string 
 // --- balances ---
 
 export function entitlementFor(uid: number | string, type: string): number {
+  if (type === 'Annual Leave') {
+    const u = userById(uid);
+    if (u?.annualTier) return u.annualTier;
+    return DEFAULT_ANNUAL_TIER;
+  }
   const y = new Date().getFullYear();
   const e = db.entitlements.find((x) => x.userId === +uid && x.type === type && x.year === y);
   return e ? e.days : typeByName(type)?.entitlement || 0;

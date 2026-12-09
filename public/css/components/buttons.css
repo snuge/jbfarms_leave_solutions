@@ -1,10 +1,17 @@
-/* JB Farms v12: css/components/buttons.css - buttons. */
-.approveBtn{background:#eef7f2;border:1px solid #d3e7db;color:#3f6212;border-radius:99px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer}
-.xbtn{width:24px;height:24px;border-radius:50%;border:1px solid #e3eae3;background:#fff;color:var(--mut);margin-left:5px;cursor:pointer}
-.x{border:0;background:none;color:var(--mut2);font-size:20px;line-height:1;padding:6px;cursor:pointer;border-radius:8px}
-.x:hover{color:var(--ink);background:#f0f5f1}
-.mini{background:none;border:0;color:#0e7c6c;font-size:11.5px;font-weight:600;padding:5px 7px;cursor:pointer;border-radius:7px}.mini:hover{background:#eef7f2;color:#14532d}
-.btn{border:1px solid transparent;border-radius:9px;padding:7px 11px;font-weight:600;font-size:12px;cursor:pointer;transition:background-color .15s ease,color .15s ease,transform .15s ease}.btn.primary{background:#d9efe7;color:#0b4d36;border-color:#bfe3d4}.btn.primary:hover{background:#c6e8da}.btn.ghost{background:#f4f8f5;color:#3f6212;border-color:#dfe8df}.btn.danger{background:var(--red);color:#fff}.btn.lime{background:var(--lime2);color:#3f6212}
+/* JB Farms: css/components/buttons.css - pill buttons & borderless close icons. */
+.approveBtn{background:#eef7f2;border:1px solid #d3e7db;color:#3f6212;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:600;cursor:pointer}
+.approveBtn:hover{background:#dff2e8}
+.xbtn{width:28px;height:28px;border-radius:999px;border:0;background:transparent;color:var(--mut);margin-left:4px;cursor:pointer;display:inline-grid;place-items:center;transition:color .15s ease,background-color .15s ease}
+.xbtn:hover{color:var(--red);background:rgba(240,68,56,.1)}
+.x{border:0;background:transparent;color:var(--mut2);font-size:21px;line-height:1;padding:4px 6px;cursor:pointer;border-radius:999px;transition:color .15s ease,background-color .15s ease}
+.x:hover{color:var(--ink);background:rgba(20,40,33,.06)}
+.mini{background:none;border:0;color:#0e7c6c;font-size:11.5px;font-weight:600;padding:5px 9px;cursor:pointer;border-radius:999px}.mini:hover{background:#eef7f2;color:#14532d}
+.btn{border:1px solid transparent;border-radius:999px;padding:7px 15px;font-weight:600;font-size:12px;cursor:pointer;transition:background-color .15s ease,color .15s ease,transform .15s ease,box-shadow .15s ease}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:#d9efe7;color:#0b4d36;border-color:#bfe3d4}.btn.primary:hover:not(:disabled){background:#c6e8da}
+.btn.ghost{background:#f4f8f5;color:#3f6212;border-color:#dfe8df}.btn.ghost:hover:not(:disabled){background:#e9f2ec}
+.btn.danger{background:var(--red);color:#fff}.btn.danger:hover:not(:disabled){background:#d9372c}
+.btn.lime{background:var(--lime2);color:#3f6212}.btn.lime:hover:not(:disabled){background:#e2f0c5}
 button{cursor:pointer}input[type=text],input[type=password],input[type=email],input[type=search],input[type=number],input[type=date],textarea,select{cursor:auto}input[type=date],select{cursor:pointer}
 .toolbar{display:flex;gap:9px;align-items:center;position:relative;flex-wrap:wrap}
-.tsearch{display:flex;gap:7px;align-items:center;background:#fafbfa;border-radius:9px;padding:8px 12px;width:250px;color:#9aa9a1}.tsearch input{border:0;outline:0;background:none;width:100%;font-size:12.5px}
+.tsearch{display:flex;gap:7px;align-items:center;background:#fafbfa;border-radius:999px;padding:7px 14px;width:250px;color:#9aa9a1;border:1px solid #e7eee9}.tsearch input{border:0;outline:0;background:none;width:100%;font-size:12.5px}

@@ -1,19 +1,18 @@
-/* JB Farms v12: css/components/nav.css - collapsed rail. */
-#nav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;display:flex;flex-direction:column;justify-content:center;gap:6px}
-#nav::-webkit-scrollbar{display:none;width:0;height:0}
-aside:not(:hover):not(:focus-within) .brand{align-items:center}
-aside:not(:hover):not(:focus-within) .brand img{width:44px;height:auto;object-fit:contain}
-aside:not(:hover):not(:focus-within) .brand small{display:none}
-aside:not(:hover):not(:focus-within) .nav{justify-content:center;align-items:center;padding:0;min-height:48px;gap:0;font-size:0;position:relative}
-aside:not(:hover):not(:focus-within) .nav .badge{position:absolute;top:3px;right:3px;margin:0;padding:0 4px;font-size:9px}
-.brand{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;min-height:74px;padding:10px 4px;border-bottom:1px solid #f0f3f0;margin-bottom:14px;flex:0 0 auto}
-.brand-jb{display:none;font-weight:800;font-size:22px;letter-spacing:-.02em;color:var(--deep)}
+/* JB Farms: css/components/nav.css - collapsed rail with consistent vertical rhythm. */
+#nav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:6px 0}
+.brand{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px;min-height:76px;padding:10px 4px;border-bottom:1px solid #f0f3f0;margin-bottom:12px;flex:0 0 auto}
+.brand-jb{display:none;width:36px;height:36px;object-fit:contain}
+.brand-full{width:158px;max-width:100%;height:auto;display:block}
+.brand small{color:var(--mut2);font-size:10.5px;font-weight:600;letter-spacing:.04em}
 aside:not(:hover):not(:focus-within) .brand{align-items:center}
 aside:not(:hover):not(:focus-within) .brand-full{display:none}
-aside:not(:hover):not(:focus-within) .brand-jb{display:block;transition:opacity .3s ease}
+aside:not(:hover):not(:focus-within) .brand-jb{display:block}
+aside:not(:hover):not(:focus-within) .brand small{display:none}
 aside:hover .brand-jb,aside:focus-within .brand-jb{display:none}
-.brand img{width:150px;max-width:100%;height:auto;display:block;transition:width .3s ease}
-.brand small{color:var(--mut2);font-size:11px;font-weight:600;letter-spacing:.02em}
-.nav{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:9px;color:var(--mut);font-weight:500;font-size:13.5px;width:100%;background:none;border:0;text-align:left;margin-bottom:0;transition:background-color .15s ease,color .15s ease,transform .15s ease}
-.nav svg{width:17px;height:17px;flex:0 0 17px}.nav:hover{background:#f0f5f1}.nav.on{background:var(--teal-700);color:#fff;font-weight:600}
-.nav .badge{margin-left:auto;background:var(--red);color:#fff;border-radius:99px;padding:0 6px;font-size:11px;font-weight:700}
+.nav{display:flex;align-items:center;gap:11px;min-height:44px;padding:0 12px;border-radius:12px;color:var(--mut);font-weight:500;font-size:13.5px;width:100%;background:none;border:0;text-align:left;margin-bottom:0;transition:background-color .15s ease,color .15s ease}
+aside:not(:hover):not(:focus-within) .nav{justify-content:center;align-items:center;padding:0;gap:0;font-size:0;position:relative}
+aside:not(:hover):not(:focus-within) .nav .badge{position:absolute;top:4px;right:4px;margin:0;padding:0 4px;font-size:9px}
+.nav svg{width:18px;height:18px;flex:0 0 18px}
+.nav:hover{background:#f0f5f1;color:var(--ink)}
+.nav.on{background:var(--teal-700);color:#fff;font-weight:600}
+.nav .badge{margin-left:auto;background:var(--red);color:#fff;border-radius:99px;padding:1px 6px;font-size:11px;font-weight:700}

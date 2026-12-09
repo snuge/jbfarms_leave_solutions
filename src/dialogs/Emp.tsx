@@ -72,6 +72,10 @@ export function EmpDialog({ user }: { user: User }) {
               Object.assign(u, v);
               if (u.prefs === undefined) u.prefs = { sound: true };
               if (!u.staffId) u.staffId = 'EMP-' + String(u.id).padStart(4, '0');
+              const yr = new Date().getFullYear();
+              const ann = d.entitlements.find((x) => x.userId === u.id && x.type === 'Annual Leave' && x.year === yr);
+              if (ann) ann.days = v.annualTier;
+              else d.entitlements.push({ userId: u.id, type: 'Annual Leave', year: yr, days: v.annualTier });
               audit(user, `Edited employee ${u.name}`);
               toast('Employee updated');
             }
@@ -87,7 +91,10 @@ export function EmpDialog({ user }: { user: User }) {
               name: v.name, email: v.email, title: v.title, dept: v.dept, role: v.role,
               supervisorId: v.supervisorId,
             });
-            d.types.forEach((t) => d.entitlements.push({ userId: id, type: t.name, year: new Date().getFullYear(), days: t.entitlement }));
+            d.types.forEach((t) => d.entitlements.push({
+              userId: id, type: t.name, year: new Date().getFullYear(),
+              days: t.name === 'Annual Leave' ? v.annualTier : t.entitlement,
+            }));
             audit(user, `Created employee ${v.name}`);
             toast('Employee created');
           }

@@ -1,7 +1,8 @@
 import type { Leave, User } from '../types';
-import { fmt, initials, period, stepLabel, whoLabel } from '../lib/core';
+import { fmt, period, stepLabel, whoLabel } from '../lib/core';
 import { ensureChain, resolveStep, stageApprover, useDb, userById, workingDays } from '../lib/db';
 import { awaitingLabel } from '../lib/workflow';
+import { Avatar } from '../components/Avatar';
 import { Dlg, DlgHead } from '../components/Dlg';
 import { useUI } from '../state/ui';
 
@@ -51,7 +52,7 @@ export function DetailDialog({ user }: { user: User }) {
             </button>{' '}
             • <span className={'status ' + l.status}>{l.status}</span>
           </span>
-          <span className="muted">{period(l)} • {workingDays(l.start, l.end)} working day(s) • Submitted {fmt(l.submit)}</span>
+          <span className="muted">{period(l)} • {workingDays(l.start, l.end, u?.dept)} working day(s) • Submitted {fmt(l.submit)}</span>
           <span>Reason: {l.reason}</span>
           {l.doc && canViewDoc(l, user) ? (
             <span>Document: <button className="mini" style={{ cursor: 'pointer' }} onClick={() => setModal({ name: 'doc', id: l.id })}>{l.doc}</button></span>
@@ -91,14 +92,14 @@ export function StaffDialog({ user }: { user: User }) {
   return (
     <Dlg open onClose={closeModal}>
       <DlgHead title="Staff info" onClose={closeModal} />
-      <div id="staffBody" style={{ display: 'grid', gap: 6, marginTop: 12 }}>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <div className="avatar" style={{ width: 52, height: 52, fontSize: 17 }}>{initials(u.name)}</div>
-          <div><strong>{u.name}</strong><br /><span className="muted">{u.title || ''} • {u.dept || ''} • {u.staffId || 'EMP-' + String(u.id).padStart(4, '0')}</span></div>
+      <div id="staffBody" style={{ display: 'grid', gap: 12, marginTop: 14, lineHeight: 1.6 }}>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+          <Avatar name={u.name} photo={u.photo} size={56} fontSize={18} />
+          <div><strong>{u.name}</strong><br /><span className="muted">{u.title || ''} • {u.dept || ''} • {u.reg_number || u.staffId || 'EMP-' + String(u.id).padStart(4, '0')}</span></div>
         </div>
         <span className="muted">{u.email || ''}</span>
         <span>Role: <span className="chip">{u.role}</span> <span className="muted">Supervisor: {sup ? sup.name : '—'} • Head of department: {mgr ? mgr.name : '—'}</span></span>
-        <span className="muted">Status: {u.employmentStatus || '—'} • Joined: {u.dateJoined ? fmt(u.dateJoined) : '—'}{yrs == null ? '' : ` (${Math.floor(yrs)} yrs)`} • Annual tier: {u.annualTier || 10}</span>
+        <span className="muted">Status: {u.employmentStatus || '—'} • Joined: {u.dateJoined ? fmt(u.dateJoined) : '—'}{yrs == null ? '' : ` (${Math.floor(yrs)} yrs)`} • Annual tier: {u.annualTier || 10} days</span>
       </div>
     </Dlg>
   );
@@ -146,6 +147,18 @@ export function ProgressDialog() {
       <DlgHead title="Approval progress" onClose={closeModal} />
       <div id="progressBody">
         <p className="muted">{u?.name || ''} • {l.type} • {period(l)}</p>
+        {l.status === 'Approved' ? (
+          <div className="approved-banner" style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '12px 0', padding: '12px 14px', borderRadius: 12, background: 'linear-gradient(135deg,#e6f6ec,#d4f0dc)', border: '1px solid #b5e2c4', color: '#0b4d36' }}>
+            <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true" style={{ flex: '0 0 34px' }}>
+              <circle cx="18" cy="18" r="16" fill="#159a7d" />
+              <path d="M11.5 18.5L16 23L25 13.5" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <div>
+              <strong style={{ display: 'block', fontSize: 13.5 }}>Leave Approved</strong>
+              <span className="muted" style={{ color: '#14532d' }}>All approval stages are complete.</span>
+            </div>
+          </div>
+        ) : null}
         <div className="balbar" style={{ margin: '12px 0' }}><i style={{ width: pct + '%' }} /></div>
         <p style={{ fontSize: 13, margin: '0 0 12px' }}><b>Currently with:</b> {holder}</p>
         <div className="ptrack">

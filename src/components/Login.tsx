@@ -9,7 +9,7 @@ export function Login() {
     <div id="loginScreen" className="loginwrap">
       <div className="logincard">
         <div className="loginleft">
-          <img src="/assets/logo/logo-full.png" alt="JB Farms Limited logo" />
+          <img src="/assets/logo/logo-full.svg" alt="JB Farms Limited logo" />
         </div>
         <div className="loginright">
           <h2 style={{ margin: 0, letterSpacing: '-.02em' }}>Sign in</h2>

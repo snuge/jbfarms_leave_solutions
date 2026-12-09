@@ -45,7 +45,7 @@ export function Kpis({ user }: { user: User }) {
       <section className="upper">
         {kpi(ICONS.cal, 'Annual leave left', ab.remaining, 'days', tier + '-day tier', 'of ' + ab.ent + ' days', true)}
         {kpi(ICONS.check, 'My pending', db.leaves.filter((l) => l.userId === user.id && l.status === 'Pending').length, 'requests', 'awaiting decision', 'your applications')}
-        {kpi(ICONS.nextleave, 'Next approved leave', nx ? new Date(nx.start + 'T00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—', '', nx ? nx.type : 'none', nx ? workingDays(nx.start, nx.end) + ' working day(s)' : '')}
+        {kpi(ICONS.nextleave, 'Next approved leave', nx ? new Date(nx.start + 'T00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—', '', nx ? nx.type : 'none', nx ? workingDays(nx.start, nx.end, user.dept) + ' working day(s)' : '')}
         {kpi(ICONS.team, 'Team on leave today', on.filter((l) => userById(l.userId)?.dept === user.dept).length, 'staff', user.dept, 'your department')}
       </section>
     );
@@ -79,10 +79,9 @@ export function Kpis({ user }: { user: User }) {
     return (
       <section className="upper">
         {kpi(ICONS.check, 'Awaiting my approval', awaitMe.length, 'requests', awaitMe.length ? 'needs decision' : 'clear', user.dept, true)}
-        {kpi(ICONS.team, 'Dept on leave today', deptOn.length, 'staff', user.dept, 'today')}
+        {kpi(ICONS.team, 'Dept on leave today', deptOn.length, 'staff', ovn ? `${ovn} overlap${ovn > 1 ? 's' : ''}` : 'no overlaps', user.dept)}
         {kpi(ICONS.cal, 'Dept days used', deptUsed, 'days', 'this year', user.dept)}
-        {kpi(ICONS.nextleave, 'Overlap warnings', ovn, 'pairs', ovn ? 'review calendar' : 'none', 'approved overlaps')}
-        {kpi(ICONS.cal, 'My annual left', myBal.remaining, 'days', myBal.available + ' available', 'my balance')}
+        {kpi(ICONS.nextleave, 'My annual left', myBal.remaining, 'days', `${user.annualTier || 10}-day tier`, `of ${myBal.ent} days`)}
       </section>
     );
   }

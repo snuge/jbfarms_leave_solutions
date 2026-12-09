@@ -76,20 +76,21 @@ export function MonthCal({ cal, idp, detailId }: { cal: CalState; idp: string; d
           );
         })}
       </div>
-      <button
-        className="todayjump"
-        onClick={() => {
-          const t = new Date();
-          setCursor(new Date(t.getFullYear(), t.getMonth(), 1));
-          setSelected(iso(t));
-        }}
-      >
-        <span className="tcircle">{new Date().getDate()}</span><span>Today</span>
-      </button>
       <div className="legend">
-        <span><i className="dot" style={{ background: '#22bfa5' }} />Leave (dots are per person — hover a day for names)</span>
+        <span><i className="dot" style={{ background: '#22bfa5' }} />Leave (hover a day for names)</span>
         <span><i className="dot" style={{ background: '#f04438' }} />Public Holiday</span>
-        <span><i className="dot" style={{ background: '#fff', border: '1px solid #17b193' }} />Today</span>
+        <button
+          type="button"
+          className="legend-today"
+          title="Jump to today"
+          onClick={() => {
+            const t = new Date();
+            setCursor(new Date(t.getFullYear(), t.getMonth(), 1));
+            setSelected(iso(t));
+          }}
+        >
+          <i className="dot" style={{ background: '#fff', border: '1.5px solid #17b193' }} />Today
+        </button>
       </div>
       {detailId ? (
         <p className="muted" id={idp + 'Detail'} style={{ marginTop: 10, lineHeight: 1.5 }}>

@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { typeKeyForName } from '../lib/config';
 import { csvDownload, esc } from '../lib/core';
 import { balance, useDb, userById, workingDays } from '../lib/db';
+import { eligibleTypeKeys } from '../lib/policy';
 
 // Reports over approved leave with date range, export and print.
 export function Reports() {
@@ -47,9 +49,9 @@ export function Reports() {
       <div className="card">
         <div className="row" style={{ flexWrap: 'wrap' }}>
           <h2>Reports</h2>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <div className="report-controls" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <label className="f report-date"><span>From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label className="f report-date"><span>To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
             <button className="btn primary" onClick={() => setApplied({ from, to })}>Run</button>
             <button
               className="btn ghost"
@@ -77,15 +79,19 @@ export function Reports() {
             <table style={{ minWidth: 600 }}>
               <thead><tr><th>Employee</th>{db.types.filter((t) => t.active).map((t) => <th key={t.id}>{esc(t.name)}</th>)}</tr></thead>
               <tbody>
-                {db.users.filter((u) => u.active).map((u) => (
-                  <tr key={u.id}>
-                    <td>{u.name}</td>
-                    {db.types.filter((t) => t.active).map((t) => {
-                      const b = balance(u.id, t.name);
-                      return <td key={t.id}>{b.remaining}/{b.ent} (pend {b.pend})</td>;
-                    })}
-                  </tr>
-                ))}
+                {db.users.filter((u) => u.active).map((u) => {
+                  const elig = eligibleTypeKeys(u);
+                  return (
+                    <tr key={u.id}>
+                      <td>{u.name}</td>
+                      {db.types.filter((t) => t.active).map((t) => {
+                        if (!elig.includes(typeKeyForName(t.name) as never)) return <td key={t.id} className="muted">—</td>;
+                        const b = balance(u.id, t.name);
+                        return <td key={t.id}>{b.remaining}/{b.ent} (pend {b.pend})</td>;
+                      })}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

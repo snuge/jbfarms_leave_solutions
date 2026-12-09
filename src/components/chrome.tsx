@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { User } from '../types';
 import { ICONS } from '../lib/icons';
-import { esc, fmt, initials } from '../lib/core';
+import { esc, fmt } from '../lib/core';
 import { canDecide, getDb, saveDb, useDb } from '../lib/db';
 import { leaveTargetView, runSearch, type SearchItem } from '../lib/search';
 import { navItemsFor, roleDisplay, useSession, type ViewKey } from '../state/session';
 import { useUI } from '../state/ui';
+import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 
 function mark(text: string, q: string): string {
@@ -23,6 +24,8 @@ export function Topbar({ user }: { user: User }) {
   const [hi, setHi] = useState(0);
   const [bellOpen, setBellOpen] = useState(false);
   const timer = useRef<number | null>(null);
+  const bellRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
   const nav = navItemsFor(user, ICONS);
   const items = runSearch(db, user, nav.map((n) => ({ key: n.key, label: n.label })), q);
 
@@ -32,10 +35,22 @@ export function Topbar({ user }: { user: User }) {
       if ((e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(tag)) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
         e.preventDefault();
         document.getElementById('globalSearch')?.focus();
+      } else if (e.key === 'Escape') {
+        setBellOpen(false);
+        setOpen(false);
       }
     };
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (bellRef.current && target && !bellRef.current.contains(target)) setBellOpen(false);
+      if (searchRef.current && target && !searchRef.current.contains(target)) setOpen(false);
+    };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('click', onClick);
+    };
   }, []);
 
   function openItem(it: SearchItem) {
@@ -69,7 +84,7 @@ export function Topbar({ user }: { user: User }) {
         </div>
       </div>
       <div className="topright">
-        <div className="searchwrap" style={{ position: 'relative' }}>
+        <div className="searchwrap" ref={searchRef} style={{ position: 'relative' }}>
           <label className="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             <input
@@ -123,7 +138,7 @@ export function Topbar({ user }: { user: User }) {
             </div>
           ) : null}
         </div>
-        <div style={{ position: 'relative' }}>
+        <div ref={bellRef} style={{ position: 'relative' }}>
           <button
             className="sq" id="bellBtn" aria-label="Notifications"
             onClick={(e) => {
@@ -178,7 +193,7 @@ export function Topbar({ user }: { user: User }) {
           ) : null}
         </div>
         <div className="user" onClick={() => setModal({ name: 'staff', id: user.id })} style={{ cursor: 'pointer' }}>
-          <div className="avatar" id="topAvatar">{initials(user.name)}</div>
+          <Avatar name={user.name} photo={user.photo} id="topAvatar" />
           <div>
             <strong id="topName">{user.name}</strong>
             <small id="topRole">{roleDisplay(user)}</small>
@@ -195,8 +210,8 @@ export function Sidebar({ user }: { user: User }) {
   return (
     <aside id="sidebar">
       <div className="brand">
-        <img className="brand-full" src="/assets/logo/logo-mark.png" alt="JB Farms Limited logo" />
-        <span className="brand-jb" aria-hidden="true">JB</span>
+        <img className="brand-full" src="/assets/logo/logo-full.svg" alt="JB Farms Limited logo" />
+        <img className="brand-jb" src="/assets/logo/logo-mark.svg" alt="JB Farms" />
         <small>LEAVE MANAGEMENT • V15</small>
       </div>
       <div id="nav">
@@ -244,7 +259,7 @@ export function Greeting({ user }: { user: User }) {
           : 'Your balances and applications are up to date.';
   return (
     <div id="greeting" aria-live="polite" className={show ? 'show' : ''}>
-      <div className="greet-ic" id="greetIc">{initials(user.name)}</div>
+      <Avatar name={user.name} photo={user.photo} className="greet-ic" id="greetIc" />
       <div>
         <strong id="greetTitle">{g}, {user.name.split(' ')[0]}</strong>
         <p id="greetSub">{sub}</p>

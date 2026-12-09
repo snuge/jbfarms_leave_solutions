@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '../types';
-import { csvDownload, fmt, initials, period, statusLabel, todayISO } from '../lib/core';
+import { csvDownload, fmt, period, statusLabel, todayISO } from '../lib/core';
 import { balance, canDecide, onLeaveToday, useDb, userById, visibleLeaves, workingDays } from '../lib/db';
 import { useHighlight } from '../components/highlight';
+import { Avatar } from '../components/Avatar';
 import { Kpis } from '../components/Kpis';
 import { MonthCal, useCalState } from '../components/Cal';
 import { WeekChart } from '../components/WeekChart';
@@ -28,13 +29,15 @@ export function Dashboard({ user }: { user: User }) {
   const donutRef = useRef<HTMLCanvasElement>(null);
   useHighlight('dashboard');
 
+  const isEmp = user.role === 'EMPLOYEE';
+
   const rows = useMemo(() => {
     let r = visibleLeaves(user);
     const qq = q.toLowerCase().trim();
     r = r.filter((l) => {
       const u = userById(l.userId);
       return (!typeF || l.type === typeF) && (!statusF || l.status === statusF) &&
-        (!qq || ((u?.name + ' ' + u?.title + ' ' + l.type + ' ' + l.reason + ' EMP-' + String(l.userId).padStart(4, '0')).toLowerCase().includes(qq)));
+        (!qq || ((u?.name + ' ' + u?.title + ' ' + l.type + ' ' + l.reason + ' ' + (u?.reg_number || '') + ' EMP-' + String(l.userId).padStart(4, '0')).toLowerCase().includes(qq)));
     });
     if (sortKey) {
       r = [...r].sort((a, b) => {
@@ -46,22 +49,24 @@ export function Dashboard({ user }: { user: User }) {
     return r;
   }, [db, user, q, typeF, statusF, sortKey, sortDir]);
 
-  const mine = rows.filter((l) => l.userId === user.id);
-  const pages = Math.max(1, Math.ceil(mine.length / PAGE_SIZE));
+  const tableRows = isEmp ? rows.filter((l) => l.userId === user.id) : rows;
+  const pages = Math.max(1, Math.ceil(tableRows.length / PAGE_SIZE));
   const cur = Math.min(page, pages - 1);
-  const slice = mine.slice(cur * PAGE_SIZE, cur * PAGE_SIZE + PAGE_SIZE);
+  const slice = tableRows.slice(cur * PAGE_SIZE, cur * PAGE_SIZE + PAGE_SIZE);
 
-  // Leave-type donut / balance card.
+  // Leave-type donut for non-employee roles.
   useEffect(() => {
+    if (isEmp) return;
     const total = onLeaveToday().length;
     const c = donutRef.current;
     const ctx = c?.getContext('2d');
-    if (ctx) {
+    if (ctx && c) {
+      ctx.clearRect(0, 0, c.width, c.height);
       let ang = -Math.PI / 2;
       const order = db.types.filter((t) => t.active).map((t) => [t.name, t.color] as const);
       if (!total) {
         ctx.beginPath();
-        ctx.arc(84, 84, 70, 0, 7);
+        ctx.arc(84, 84, 70, 0, Math.PI * 2);
         ctx.strokeStyle = '#e5e7eb';
         ctx.lineWidth = 20;
         ctx.stroke();
@@ -78,35 +83,90 @@ export function Dashboard({ user }: { user: User }) {
         ang += v;
       });
       ctx.fillStyle = '#1c2a24';
-      ctx.font = '800 30px Inter';
+      ctx.font = '800 30px Inter, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(String(total), 84, 90);
-      ctx.font = '500 11px Inter';
+      ctx.font = '500 11px Inter, system-ui, sans-serif';
       ctx.fillStyle = '#8a9a91';
       ctx.fillText('Employees', 84, 108);
     }
-  }, [db]);
+  }, [db, isEmp]);
 
   const eligKeys = eligibleTypeKeys(user);
-  const applyTypes = db.types.filter((t) => t.active && (eligKeys.indexOf(typeKeyForName(t.name) as never) >= 0));
+  const applyTypes = db.types.filter((t) => t.active && eligKeys.includes(typeKeyForName(t.name) as never));
   const on = onLeaveToday();
+  const upcomingLeaves = db.leaves
+    .filter((l) => l.status === 'Approved' && l.end >= todayISO())
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, 3);
+
+  const activityTitle = isEmp
+    ? 'My Leave Activity'
+    : user.role === 'SUPERVISOR' || (user.role === 'MANAGER' && !user.isGM)
+      ? 'Team Leave Activity'
+      : 'Leave Activity';
+
+  const balanceCard = (
+    <div className="card" style={{ marginBottom: 14 }}>
+      <div className="row" style={{ marginBottom: 12 }}>
+        <h2 id="typesTitle">My Leave Balance ({new Date().getFullYear()})</h2>
+        <span className="muted" style={{ fontSize: 12 }}>Click a leave type to apply</span>
+      </div>
+      <div id="typeRows" className="balance-grid">
+        {applyTypes.map((t) => {
+          const b = balance(user.id, t.name);
+          const pct = b.ent ? Math.round((b.remaining / b.ent) * 100) : 0;
+          return (
+            <button
+              type="button"
+              className="trow bal-tile"
+              key={t.id}
+              data-apply-type={t.name}
+              onClick={() => setModal({ name: 'newLeave', type: t.name })}
+            >
+              <div className="bal-head">
+                <span className="tp" style={{ background: t.color }}>{b.remaining}</span>
+                {t.name === 'Annual Leave' ? <span className="chip">{user.annualTier || 10}-day tier</span> : null}
+              </div>
+              <span className="tn">{t.name}</span>
+              <span className="tc">{b.remaining} of {b.ent} days left</span>
+              <span className="balbar" style={{ width: '100%', margin: '6px 0 0' }}><i style={{ width: pct + '%' }} /></span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <section className="view active" id="view-dashboard">
       <section id="dashKpis"><Kpis user={user} /></section>
-      <section className="layout2">
-        <div>
-          <section className="mid" style={{ marginBottom: 14 }}>
+
+      {isEmp ? (
+        <>
+          <section className="mid mid2" style={{ marginBottom: 14 }}>
             <div className="card"><WeekChart week={week} setWeek={setWeek} /></div>
             <div className="card">
               <MonthCal cal={cal} idp="cal" detailId />
-              <p className="muted" id="dayDetail" style={{ margin: '10px 0 0', lineHeight: 1.5 }} />
             </div>
-            <div className="card">
-              <div className="row"><h2>Employee Leaves</h2><button className="dots" onClick={() => document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' })}>•••</button></div>
-              <div id="empLeaves">
-                {user.role === 'EMPLOYEE' ? null : (
-                  db.leaves.filter((l) => l.status === 'Approved' && l.end >= todayISO()).sort((a, b) => a.start.localeCompare(b.start)).slice(0, 3).map((l) => {
+          </section>
+          {balanceCard}
+        </>
+      ) : (
+        <section className="layout2">
+          <div>
+            <section className="mid" style={{ marginBottom: 14 }}>
+              <div className="card"><WeekChart week={week} setWeek={setWeek} /></div>
+              <div className="card">
+                <MonthCal cal={cal} idp="cal" detailId />
+              </div>
+              <div className="card">
+                <div className="row">
+                  <h2>Employee Leaves</h2>
+                  <button className="dots" onClick={() => document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' })}>•••</button>
+                </div>
+                <div id="empLeaves">
+                  {upcomingLeaves.map((l) => {
                     const u = userById(l.userId);
                     const s = new Date(l.start + 'T00:00');
                     const e = new Date(l.end + 'T00:00');
@@ -115,62 +175,51 @@ export function Dashboard({ user }: { user: User }) {
                       : `${s.getDate()}–${e.getDate()} ${e.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
                     return (
                       <div className="emp" key={l.id}>
-                        <div className="avatar">{initials(u?.name || '?')}</div>
+                        <Avatar name={u?.name || '?'} photo={u?.photo} />
                         <div><strong>{u?.name || ''}</strong><small><span className="et" style={{ color: '#159a7d' }}>{l.type}</span> <span className="muted">· {ep}</span></small></div>
                       </div>
                     );
-                  })
-                )}
-                {user.role !== 'EMPLOYEE' && !db.leaves.some((l) => l.status === 'Approved' && l.end >= todayISO()) ? <p className="muted">No upcoming leaves.</p> : null}
+                  })}
+                  {!upcomingLeaves.length ? <p className="muted">No upcoming leaves.</p> : null}
+                </div>
               </div>
-            </div>
-          </section>
-          <div id="myBalance">{user.role === 'EMPLOYEE' ? null : <OrgSnapshot user={user} />}</div>
-        </div>
-        <div id="typesSlot">
-          <div className="card types">
-            <div className="row"><h2 id="typesTitle">{user.role === 'EMPLOYEE' ? `My Leave Balance (${new Date().getFullYear()})` : 'On leave today by type'}</h2></div>
-            <div className="donut-wrap"><canvas ref={donutRef} id="donut" width={168} height={168} style={{ width: 168, display: user.role === 'EMPLOYEE' ? 'none' : undefined }} /></div>
-            <div id="typeRows">
-              {user.role === 'EMPLOYEE'
-                ? applyTypes.map((t) => {
-                  const b = balance(user.id, t.name);
-                  const pct = b.ent ? Math.round((b.remaining / b.ent) * 100) : 0;
-                  return (
-                    <div className="trow" key={t.id} data-apply-type={t.name} style={{ cursor: 'pointer' }} onClick={() => setModal({ name: 'newLeave', type: t.name })}>
-                      <span className="tp" style={{ background: t.color }}>{b.remaining}</span>
-                      <span className="tn">{t.name}{t.name === 'Annual Leave' ? <span className="chip">{user.annualTier}-day tier</span> : null}</span>
-                      <span className="tc">{b.remaining} of {b.ent} days left</span>
-                      <span className="balbar" style={{ width: '100%', margin: '8px 0 0' }}><i style={{ width: pct + '%' }} /></span>
-                    </div>
-                  );
-                })
-                : db.types.filter((t) => t.active).map((t) => {
+            </section>
+            <div id="myBalance" style={{ marginBottom: 14 }}><OrgSnapshot user={user} /></div>
+            {balanceCard}
+          </div>
+          <div id="typesSlot">
+            <div className="card types">
+              <div className="row"><h2>On leave today by type</h2></div>
+              <div className="donut-wrap"><canvas ref={donutRef} id="donut" width={168} height={168} style={{ width: 168 }} /></div>
+              <div id="typeRows">
+                {db.types.filter((t) => t.active).map((t) => {
                   const v = on.filter((l) => l.type === t.name).length;
                   return (
                     <div className="trow" key={t.id}>
-                      <span className="tp" style={{ background: t.color }}>{total0(on.length) ? Math.round((v / on.length) * 100) : 0}%</span>
+                      <span className="tp" style={{ background: t.color }}>{on.length ? Math.round((v / on.length) * 100) : 0}%</span>
                       <span className="tn">{t.name}</span>
                       <span className="tc">{v} employee{v === 1 ? '' : 's'}</span>
                     </div>
                   );
                 })}
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
+
       <section className="card" id="activity" style={{ padding: '18px 14px' }}>
         <div className="row" style={{ padding: '0 6px 8px', flexWrap: 'wrap' }}>
-          <h2 style={{ fontSize: 15 }}>My Leave Activity</h2>
+          <h2 style={{ fontSize: 15 }}>{activityTitle}</h2>
           <div className="toolbar">
             <label className="tsearch">⌕ <input id="tableSearch" type="search" placeholder="Search employee, ID, etc" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} /></label>
             <button className="btn primary" onClick={() => setModal({ name: 'newLeave' })}>+ New</button>
-            <button className="btn lime" onClick={() => setModal({ name: 'filter' })}>Filter</button>
+            <button id="filterBtn" className="btn lime" onClick={() => setModal({ name: 'filter' })}>Filter</button>
             <button className="btn ghost" onClick={() => {
-              const head = ['Employee', 'Email', 'Department', 'Type', 'Start', 'End', 'WorkingDays', 'Status', 'Reason', 'Comment'];
-              csvDownload([head, ...rows.map((l) => {
+              const head = ['Employee', 'RegNumber', 'Department', 'Type', 'Start', 'End', 'WorkingDays', 'Status', 'Reason', 'Comment'];
+              csvDownload([head, ...tableRows.map((l) => {
                 const u = userById(l.userId);
-                return [u?.name ?? '', u?.email ?? '', u?.dept ?? '', l.type, l.start, l.end, String(workingDays(l.start, l.end, u?.dept)), statusLabel(l.status), l.reason, l.comment];
+                return [u?.name ?? '', u?.reg_number ?? '', u?.dept ?? '', l.type, l.start, l.end, String(workingDays(l.start, l.end, u?.dept)), statusLabel(l.status), l.reason, l.comment];
               })], 'jbfarms-leave-activity.csv');
             }}>Export CSV</button>
           </div>
@@ -198,7 +247,12 @@ export function Dashboard({ user }: { user: User }) {
                 return (
                   <tr key={l.id} data-detail={l.id}>
                     <td><input type="checkbox" data-check={l.id} /></td>
-                    <td><div className="who"><div className="avatar" style={{ width: 34, height: 34, fontSize: 11 }}>{initials(u?.name || '?')}</div><div><strong>{u?.name || ''}</strong><small>EMP-{String(l.userId).padStart(4, '0')}</small></div></div></td>
+                    <td>
+                      <div className="who">
+                        <Avatar name={u?.name || '?'} photo={u?.photo} size={34} fontSize={11} />
+                        <div><strong>{u?.name || ''}</strong><small>{u?.reg_number || 'EMP-' + String(l.userId).padStart(4, '0')}</small></div>
+                      </div>
+                    </td>
                     <td>{u?.title || ''}<span className="sub2">{u?.dept || ''}</span></td>
                     <td>{l.type}</td><td>{fmt(l.submit)}</td>
                     <td>{period(l)}</td>
@@ -223,19 +277,17 @@ export function Dashboard({ user }: { user: User }) {
             </tbody>
           </table>
         </div>
-        <p className="muted" id="emptyMsg" style={{ display: mine.length ? 'none' : 'block', padding: '14px 8px' }}>No leave records match your search.</p>
+        <p className="muted" id="emptyMsg" style={{ display: tableRows.length ? 'none' : 'block', padding: '14px 8px' }}>No leave records match your search.</p>
         <div className="pager">
-          <span className="muted" id="pageInfo">{mine.length ? `Page ${cur + 1} of ${pages} • ${mine.length} record(s)` : ''}</span>
-          <button className="btn ghost" onClick={() => setPage((p) => Math.max(0, p - 1))}>Prev</button>
-          <button className="btn ghost" onClick={() => setPage((p) => p + 1)}>Next</button>
+          <span className="muted" id="pageInfo">{tableRows.length ? `Page ${cur + 1} of ${pages} • ${tableRows.length} record(s)` : ''}</span>
+          <button className="btn ghost" disabled={cur === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Prev</button>
+          <button className="btn ghost" disabled={cur >= pages - 1} onClick={() => setPage((p) => Math.min(pages - 1, p + 1))}>Next</button>
         </div>
       </section>
       <FilterDialog typeF={typeF} setTypeF={(v) => { setTypeF(v); setPage(0); }} statusF={statusF} setStatusF={(v) => { setStatusF(v); setPage(0); }} />
     </section>
   );
 }
-
-function total0(n: number) { return n; }
 
 function sortBy(k: string, sortKey: string, sortDir: number, setK: (s: string) => void, setD: (d: number) => void) {
   if (sortKey === k) setD(sortDir * -1);
@@ -278,11 +330,9 @@ function OrgSnapshot({ user }: { user: User }) {
   const { setModal, showView } = useUI();
   if (user.role === 'HR_OFFICER') {
     const toFile = db.leaves.filter((l) => l.status === 'Approved').slice(0, 5);
-    const b = balance(user.id, 'Annual Leave');
     return (
       <div className="card">
         <div className="row"><h2>HR Officers Dashboard</h2><span className="chip">{db.leaves.filter((l) => l.status === 'Approved').length} approved to file</span></div>
-        <p className="muted">My annual leave: {b.remaining} of {b.ent} days left (used {b.used}, pending {b.pend}).</p>
         <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
           <button className="btn primary" onClick={() => showView('employees')}>Add employee</button>
           <button className="btn ghost" onClick={() => setModal({ name: 'import' })}>Import employees</button>
@@ -301,7 +351,6 @@ function OrgSnapshot({ user }: { user: User }) {
   }
   const mine = db.leaves.filter((l) => l.status === 'Pending' && canDecide(l, user)).sort((a, b) => a.submit.localeCompare(b.submit)).slice(0, 5);
   const recent = db.leaves.filter((l) => ['Approved', 'Rejected'].includes(l.status)).sort((a, b) => (b.decidedAt || '').localeCompare(a.decidedAt || '')).slice(0, 3);
-  const b = balance(user.id, 'Annual Leave');
   return (
     <div className="card">
       <div className="row"><h2>{user.isGM || user.role === 'HR_MANAGER' ? 'Organisation snapshot' : 'Approvals preview'}</h2><span className="chip">{db.leaves.filter((l) => l.status === 'Pending').length} open requests org-wide</span></div>
@@ -322,10 +371,9 @@ function OrgSnapshot({ user }: { user: User }) {
             })}
             {!recent.length ? <p className="muted">No decisions yet.</p> : null}
           </div>
-          <p className="muted">My annual leave: {b.remaining} of {b.ent} days left (used {b.used}, pending {b.pend}).</p>
         </>
       ) : null}
-      <p className="muted" style={{ marginTop: 8 }}>All numbers above are computed live from applications dated today ({fmt(todayISO())}), not stored counters. Balances deduct approved and pending days; rejections and cancellations restore them.</p>
+      <p className="muted" style={{ marginTop: 10 }}>All numbers above are computed live from applications dated today ({fmt(todayISO())}). Balances deduct approved and pending days; rejections and cancellations restore them.</p>
     </div>
   );
 }
