@@ -46,11 +46,11 @@ export function Employees({ user }: { user: User }) {
   return (
     <section id="view-employees">
       <PageHeader
-        title="Employees"
+        title="Staff directory"
         subtitle={`${list.length} of ${db.users.length} staff shown`}
         actions={
           <>
-            <label className="flex items-center gap-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-[#181a1d] px-3 py-1.5 text-gray-400">
+            <label className="flex items-center gap-2 rounded-xl border border-emerald-950/12 dark:border-white/10 bg-white dark:bg-[#171c1a] px-3 py-1.5 text-gray-400">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               <input
                 type="search"
@@ -64,18 +64,18 @@ export function Employees({ user }: { user: User }) {
               <option value="">All departments</option>
               {db.departments.map((d) => <option key={d}>{d}</option>)}
             </select>
-            <div className="inline-flex rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-100 dark:bg-zinc-900 p-0.5">
+            <div className="inline-flex rounded-xl border border-emerald-950/12 dark:border-white/10 bg-white/70 dark:bg-white/[0.04] p-0.5">
               <button
                 type="button"
                 onClick={() => setMode('grid')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${mode === 'grid' ? 'bg-white dark:bg-[#181a1d] text-gray-900 dark:text-gray-100 shadow-xs' : 'text-gray-500'}`}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${mode === 'grid' ? 'bg-[#046a38] text-white shadow-xs' : 'text-gray-500 dark:text-zinc-400'}`}
               >
                 Cards
               </button>
               <button
                 type="button"
                 onClick={() => setMode('table')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${mode === 'table' ? 'bg-white dark:bg-[#181a1d] text-gray-900 dark:text-gray-100 shadow-xs' : 'text-gray-500'}`}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${mode === 'table' ? 'bg-[#046a38] text-white shadow-xs' : 'text-gray-500 dark:text-zinc-400'}`}
               >
                 List
               </button>
@@ -88,48 +88,98 @@ export function Employees({ user }: { user: User }) {
 
       {mode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5" id="empTbody">
-          {list.map((u) => (
-            <Card key={u.id} className="flex flex-col gap-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0 cursor-pointer" onClick={() => setModal({ name: 'staff', id: u.id })}>
-                  <Avatar name={u.name} photo={u.photo} size={40} fontSize={13} />
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{u.name}</div>
-                    <div className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">{u.title}</div>
+          {list.map((u) => {
+            const tier = entitlementFor(u.id, 'Annual Leave');
+            return (
+              <Card
+                key={u.id}
+                className="flex flex-col gap-3.5 hover:border-[#046a38]/30 dark:hover:border-emerald-500/30 transition-colors"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div
+                    className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+                    onClick={() => setModal({ name: 'staff', id: u.id })}
+                  >
+                    <Avatar name={u.name} photo={u.photo} size={34} fontSize={11} />
+                    <div className="min-w-0">
+                      <strong className="block text-[13px] font-semibold text-gray-900 dark:text-gray-100 truncate">
+                        {u.name}
+                      </strong>
+                      <div className="text-[11px] text-emerald-950/55 dark:text-zinc-400 truncate">{u.title}</div>
+                    </div>
+                  </div>
+                  <Badge tone={u.active ? 'green' : 'neutral'}>{u.active ? 'Active' : 'Inactive'}</Badge>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 text-xs">
+                  <div>
+                    <div className="text-[10.5px] text-emerald-950/45 dark:text-zinc-500">Department</div>
+                    <div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{u.dept}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10.5px] text-emerald-950/45 dark:text-zinc-500">Reg No.</div>
+                    <div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5 tabular-nums">
+                      {u.reg_number || 'EMP-' + String(u.id).padStart(4, '0')}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10.5px] text-emerald-950/45 dark:text-zinc-500">Role</div>
+                    <div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">
+                      {u.role.replace('_', ' ')}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10.5px] text-emerald-950/45 dark:text-zinc-500">Supervisor</div>
+                    <div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">
+                      {userById(u.supervisorId)?.name || '—'}
+                    </div>
                   </div>
                 </div>
-                <Badge tone={u.active ? 'green' : 'neutral'}>{u.active ? 'Active' : 'Inactive'}</Badge>
-              </div>
 
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div><div className="text-[10.5px] text-gray-400">Department</div><div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{u.dept}</div></div>
-                <div><div className="text-[10.5px] text-gray-400">Reg No.</div><div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{u.reg_number || 'EMP-' + String(u.id).padStart(4, '0')}</div></div>
-                <div><div className="text-[10.5px] text-gray-400">Role</div><div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{u.role.replace('_', ' ')}</div></div>
-                <div><div className="text-[10.5px] text-gray-400">Supervisor</div><div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{userById(u.supervisorId)?.name || '—'}</div></div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800 mt-auto">
-                <select
-                  className={SELECT_CLS + ' py-1! px-2! text-[11px]!'}
-                  value={entitlementFor(u.id, 'Annual Leave')}
-                  onChange={(e) => setTier(u.id, +e.target.value)}
-                >
-                  {[10, 15, 20].map((d) => <option key={d} value={d}>{d}d annual</option>)}
-                </select>
-                <div className="flex items-center gap-1">
-                  <Button variant="link" size="sm" onClick={() => setModal({ name: 'emp', id: u.id })}>Edit</Button>
-                  <Button variant="link" size="sm" onClick={() => toggleActive(u)}>{u.active ? 'Deactivate' : 'Activate'}</Button>
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-emerald-950/[0.06] dark:border-white/[0.07] mt-auto">
+                  <div
+                    className="inline-flex rounded-lg border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] p-0.5"
+                    title="Annual leave entitlement tier"
+                  >
+                    {[10, 15, 20].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setTier(u.id, d)}
+                        className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold tabular-nums transition-colors ${
+                          tier === d
+                            ? 'bg-[#046a38] text-white dark:bg-emerald-600'
+                            : 'text-emerald-950/60 dark:text-zinc-400 hover:text-[#046a38]'
+                        }`}
+                      >
+                        {d}d
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    <Button variant="link" size="sm" onClick={() => setModal({ name: 'emp', id: u.id })}>
+                      Edit
+                    </Button>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className={u.active ? 'text-gray-400! hover:text-red-600!' : 'text-[#046a38]!'}
+                      onClick={() => toggleActive(u)}
+                    >
+                      {u.active ? 'Deactivate' : 'Activate'}
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       ) : (
         <Card>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] border-collapse text-xs">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-zinc-800 text-left text-[11px] font-medium text-gray-500">
+                <tr className="border-b border-emerald-950/10 dark:border-white/10 text-left text-[11px] font-medium text-emerald-950/55 dark:text-zinc-400">
                   <th className="py-2.5 px-2">Employee</th>
                   <th className="py-2.5 px-2">Department</th>
                   <th className="py-2.5 px-2">Role</th>
@@ -139,12 +189,12 @@ export function Employees({ user }: { user: User }) {
                   <th className="py-2.5 px-2 text-right" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
+              <tbody className="divide-y divide-emerald-950/[0.06] dark:divide-white/[0.06]">
                 {list.map((u) => (
-                  <tr key={u.id} className="hover:bg-gray-50/80 dark:hover:bg-zinc-800/40">
+                  <tr key={u.id} className="hover:bg-[#f4f8f5] dark:hover:bg-white/[0.03]">
                     <td className="py-2.5 px-2">
                       <div className="flex items-center gap-2.5">
-                        <Avatar name={u.name} photo={u.photo} size={32} fontSize={11} />
+                        <Avatar name={u.name} photo={u.photo} size={30} fontSize={10.5} />
                         <div>
                           <div className="font-semibold text-gray-900 dark:text-gray-100">{u.name}</div>
                           <div className="text-[11px] text-gray-400">{u.reg_number} · {u.email}</div>

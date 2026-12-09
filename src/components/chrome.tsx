@@ -95,29 +95,31 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
   const unread = db.notifications.filter((n) => n.userId === user.id && !n.read);
   const mine = db.notifications.filter((n) => n.userId === user.id).slice(-10).reverse();
   const activeLabel = view === 'dashboard' ? 'Overview' : (nav.find((n) => n.key === view)?.label ?? 'Overview');
+  const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (
-    <header className="sticky top-0 z-30 -mx-5 lg:-mx-8 px-5 lg:px-8 py-4 mb-5 bg-[#f6f7f8]/95 dark:bg-[#111214]/95 backdrop-blur-sm flex items-center justify-between gap-4">
+    <header className="shrink-0 z-30 bg-white/92 dark:bg-[#131816]/92 backdrop-blur-md border-b border-emerald-950/[0.08] dark:border-white/[0.06] px-5 lg:px-7 py-2.5 flex items-center justify-between gap-4">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           aria-label="Open menu"
           onClick={onOpenMobileNav}
-          className="md:hidden w-9 h-9 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#181a1d] grid place-items-center text-gray-700 dark:text-gray-200 shrink-0"
+          className="md:hidden w-8 h-8 rounded-lg border border-emerald-950/12 dark:border-white/10 bg-white dark:bg-[#171c1a] grid place-items-center text-gray-700 dark:text-gray-200 shrink-0"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>
-        <h1 id="pageTitle" className="text-[18px] font-semibold tracking-tight text-gray-900 dark:text-gray-100 m-0 truncate">
+
+        <h1 id="pageTitle" className="text-[16px] font-semibold tracking-tight text-gray-900 dark:text-gray-100 m-0 truncate">
           {activeLabel}
         </h1>
-      </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+        <span className="hidden lg:inline-block h-4 w-px bg-emerald-950/10 dark:bg-white/10" />
+
         <div ref={searchRef} className="relative hidden sm:block">
-          <label className="flex items-center gap-2 w-56 lg:w-64 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#181a1d] px-3 py-2 text-gray-400 focus-within:border-[#046a38] focus-within:ring-2 focus-within:ring-[#046a38]/15 transition">
-            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+          <label className="flex items-center gap-2 w-56 lg:w-64 rounded-xl border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] px-3 py-1.5 text-gray-400 focus-within:bg-white dark:focus-within:bg-[#111614] focus-within:border-[#046a38] focus-within:ring-2 focus-within:ring-[#046a38]/15 transition">
+            <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
             </svg>
             <input
@@ -151,10 +153,10 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
                 }
               }}
             />
-            <kbd className="text-[10px] font-semibold text-gray-400 bg-gray-100 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded px-1.5 py-0.5">/</kbd>
+            <kbd className="text-[10px] font-semibold text-gray-400 bg-white dark:bg-zinc-800 border border-emerald-950/10 dark:border-zinc-700 rounded px-1.5 py-0.5">/</kbd>
           </label>
           {open && q.trim() ? (
-            <div id="searchPop" role="listbox" className="absolute right-0 top-[calc(100%+6px)] w-80 max-w-[90vw] max-h-96 overflow-y-auto rounded-2xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#181a1d] shadow-xl p-2 z-50">
+            <div id="searchPop" role="listbox" className="absolute left-0 top-[calc(100%+6px)] w-80 max-w-[90vw] max-h-96 overflow-y-auto rounded-2xl border border-emerald-950/10 dark:border-zinc-800 bg-white dark:bg-[#171c1a] shadow-xl p-2 z-50">
               {!items.length ? (
                 <div className="px-3 py-2 text-xs text-gray-500">No results for &quot;{q.slice(0, 60)}&quot;</div>
               ) : (
@@ -186,10 +188,24 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
 
         <button
           type="button"
+          onClick={() => showView('calendar')}
+          className="hidden xl:inline-flex items-center gap-1.5 rounded-xl border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] hover:border-[#046a38]/30 px-2.5 py-1.5 text-xs font-medium text-gray-700 dark:text-zinc-300 transition-colors"
+          title="Open Calendar"
+        >
+          <svg className="w-3.5 h-3.5 text-[#046a38] dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+          <span>{todayLabel}</span>
+        </button>
+      </div>
+
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
           onClick={toggleTheme}
           aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
           title={dark ? 'Light mode' : 'Dark mode'}
-          className="w-9 h-9 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#181a1d] text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 grid place-items-center shrink-0 transition-colors"
+          className="w-8 h-8 rounded-xl border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] text-gray-600 dark:text-zinc-300 hover:bg-emerald-50 dark:hover:bg-white/[0.08] grid place-items-center shrink-0 transition-colors"
         >
           {dark ? (
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -210,22 +226,22 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
               e.stopPropagation();
               setBellOpen((v) => !v);
             }}
-            className="relative w-9 h-9 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#181a1d] text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 grid place-items-center shrink-0 transition-colors"
+            className="relative w-8 h-8 rounded-xl border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] text-gray-600 dark:text-zinc-300 hover:bg-emerald-50 dark:hover:bg-white/[0.08] grid place-items-center shrink-0 transition-colors"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
               <path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a2 2 0 003 0" />
             </svg>
             {unread.length ? (
-              <span id="bellCount" className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold grid place-items-center border-2 border-[#f6f7f8] dark:border-[#111214]">
+              <span id="bellCount" className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white text-[9.5px] font-bold grid place-items-center border-2 border-white dark:border-[#131816]">
                 {unread.length}
               </span>
             ) : null}
           </button>
           {bellOpen ? (
-            <div id="notifPop" className="absolute right-0 top-11 w-80 max-w-[90vw] max-h-[70vh] overflow-y-auto rounded-2xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#181a1d] shadow-2xl p-3 z-50">
+            <div id="notifPop" className="absolute right-0 top-10 w-80 max-w-[90vw] max-h-[70vh] overflow-y-auto rounded-2xl border border-emerald-950/10 dark:border-zinc-800 bg-white dark:bg-[#171c1a] shadow-2xl p-3 z-50">
               <div className="flex items-center justify-between px-2 pb-2 mb-1 border-b border-gray-100 dark:border-zinc-800">
                 <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">Notifications</span>
-                <button className="text-gray-400 hover:text-gray-700 text-lg leading-none px-1" aria-label="Close" onClick={() => setBellOpen(false)}>×</button>
+                <button className="text-gray-400 hover:text-gray-700 text-base leading-none px-1" aria-label="Close" onClick={() => setBellOpen(false)}>×</button>
               </div>
               <div className="flex flex-col gap-1.5">
                 {mine.map((n) => (
@@ -268,11 +284,32 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
           ) : null}
         </div>
 
-        <Button variant="primary" onClick={() => setModal({ name: 'newLeave' })}>+ Apply</Button>
+        <Button variant="primary" size="sm" className="py-1.5! px-3!" onClick={() => setModal({ name: 'newLeave' })}>
+          + Apply
+        </Button>
+
+        <button
+          type="button"
+          onClick={() => setModal({ name: 'staff', id: user.id })}
+          title={`${user.name} (${roleDisplay(user)})`}
+          className="hidden sm:flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-[#f4f8f5] dark:hover:bg-white/[0.05] transition-colors"
+        >
+          <Avatar name={user.name} photo={user.photo} size={28} fontSize={10.5} id="topAvatar" />
+          <div className="hidden lg:block text-left leading-tight">
+            <div id="topName" className="text-xs font-semibold text-gray-900 dark:text-gray-100">{user.name.split(' ')[0]}</div>
+            <div id="topRole" className="text-[10.5px] text-gray-400">{user.role.replace('_', ' ')}</div>
+          </div>
+        </button>
       </div>
     </header>
   );
 }
+
+const GROUP_MAP: Array<{ title: string; keys: ViewKey[] }> = [
+  { title: 'Main', keys: ['dashboard', 'approvals', 'calendar'] },
+  { title: 'People & Org', keys: ['employees', 'team', 'departments', 'leavetypes', 'holidays', 'allapps', 'reports'] },
+  { title: 'Self-Service', keys: ['apply', 'myapps'] },
+];
 
 export function Sidebar({
   user,
@@ -289,58 +326,77 @@ export function Sidebar({
 }) {
   const { showView, setModal, view } = useUI();
   const allNav = navItemsFor(user, ICONS);
-  const mainNav = allNav.filter((n) => n.key !== 'settings');
-  const settingsItem = allNav.find((n) => n.key === 'settings');
+  const byKey = new Map(allNav.map((n) => [n.key, n]));
+  const settingsItem = byKey.get('settings');
+
+  const sections = GROUP_MAP.map((g) => ({
+    title: g.title,
+    items: g.keys.map((k) => byKey.get(k)).filter((x): x is NonNullable<typeof x> => !!x),
+  })).filter((g) => g.items.length > 0);
 
   return (
     <aside
       id="sidebar"
-      className={`fixed md:relative inset-y-0 left-0 z-50 flex flex-col bg-white dark:bg-[#181a1d] border-r border-gray-200/80 dark:border-zinc-800 py-4 px-3 transition-all duration-200 ${
-        collapsed ? 'w-[68px]' : 'w-[236px]'
+      className={`fixed md:relative inset-y-0 left-0 z-50 flex flex-col bg-[#0e1f18] dark:bg-[#09120e] text-emerald-50/80 border-r border-white/[0.07] py-4 px-3 transition-all duration-200 ${
+        collapsed ? 'w-[68px]' : 'w-[228px]'
       } ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
     >
+      {/* Crisp white-adapted brand lockup on dark forest-slate sidebar */}
       <div
         onClick={() => { showView('dashboard'); onNavigate(); }}
-        className={`flex items-center pb-4 mb-2 cursor-pointer ${collapsed ? 'justify-center' : 'px-1.5'}`}
+        className={`flex items-center gap-2.5 pb-4 mb-2 border-b border-white/[0.07] cursor-pointer ${collapsed ? 'justify-center' : 'px-1.5'}`}
       >
-        {collapsed ? (
-          <img src="/assets/logo/logo-mark.svg" alt="JB Farms" className="w-8 h-8 object-contain" />
-        ) : (
-          <img src="/assets/logo/logo-full.svg" alt="JB Farms Limited" className="w-32 h-auto dark:brightness-125" />
-        )}
+        <img src="/assets/logo/logo-mark.svg" alt="JB Farms" className="w-8 h-8 object-contain shrink-0" />
+        {!collapsed ? (
+          <div className="min-w-0 leading-tight">
+            <div className="text-[14px] font-bold tracking-tight text-white">JB Farms</div>
+            <div className="text-[9.5px] font-semibold tracking-[0.14em] uppercase text-[#80c324]">Limited</div>
+          </div>
+        ) : null}
       </div>
 
-      <nav id="nav" aria-label="Main navigation" className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5">
-        {mainNav.map((n) => {
-          const active = view === n.key;
-          return (
-            <button
-              key={n.key}
-              data-nav={n.key}
-              title={collapsed ? n.label : undefined}
-              aria-label={n.label}
-              onClick={() => { showView(n.key); onNavigate(); }}
-              className={`relative flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] transition-colors ${
-                collapsed ? 'justify-center px-0' : 'px-2.5'
-              } ${
-                active
-                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-[#046a38] dark:text-emerald-400 font-semibold'
-                  : 'text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-gray-100 font-medium'
-              }`}
-            >
-              <span className="w-4 h-4 shrink-0 [&>svg]:w-4 [&>svg]:h-4"><Icon svg={n.icon} /></span>
-              {!collapsed ? <span className="truncate">{n.label}</span> : null}
-              {n.badge ? (
-                <span className={`${collapsed ? 'absolute top-0.5 right-1 px-1 text-[9px]' : 'ml-auto px-1.5 text-[10px]'} py-0.5 rounded-full bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-300 font-bold leading-none`}>
-                  {n.badge}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
+      <nav id="nav" aria-label="Main navigation" className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3.5 py-1">
+        {sections.map((sec) => (
+          <div key={sec.title} className="flex flex-col gap-0.5">
+            {!collapsed ? (
+              <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-emerald-100/35">
+                {sec.title}
+              </div>
+            ) : null}
+            {sec.items.map((n) => {
+              const active = view === n.key;
+              return (
+                <button
+                  key={n.key}
+                  data-nav={n.key}
+                  title={collapsed ? n.label : undefined}
+                  aria-label={n.label}
+                  onClick={() => { showView(n.key); onNavigate(); }}
+                  className={`relative flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] transition-colors ${
+                    collapsed ? 'justify-center px-0' : 'px-2.5'
+                  } ${
+                    active
+                      ? 'bg-white/[0.12] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'text-emerald-50/65 hover:bg-white/[0.06] hover:text-white font-medium'
+                  }`}
+                >
+                  <span className={`w-4 h-4 shrink-0 [&>svg]:w-4 [&>svg]:h-4 ${active ? 'text-[#80c324]' : 'text-emerald-100/55'}`}>
+                    <Icon svg={n.icon} />
+                  </span>
+                  {!collapsed ? <span className="truncate">{n.label}</span> : null}
+                  {n.badge ? (
+                    <span className={`${collapsed ? 'absolute top-0.5 right-1 px-1 text-[9px]' : 'ml-auto px-1.5 text-[10px]'} py-0.5 rounded-full bg-red-500 text-white font-bold leading-none`}>
+                      {n.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      <div className="pt-3 mt-2 border-t border-gray-100 dark:border-zinc-800 flex flex-col gap-1">
+      <div className="pt-3 mt-2 border-t border-white/[0.07] flex flex-col gap-1">
         {settingsItem ? (
           <button
             data-nav="settings"
@@ -351,11 +407,13 @@ export function Sidebar({
               collapsed ? 'justify-center px-0' : 'px-2.5'
             } ${
               view === 'settings'
-                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-[#046a38] dark:text-emerald-400 font-semibold'
-                : 'text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-gray-100 font-medium'
+                ? 'bg-white/[0.12] text-white font-semibold'
+                : 'text-emerald-50/65 hover:bg-white/[0.06] hover:text-white font-medium'
             }`}
           >
-            <span className="w-4 h-4 shrink-0 [&>svg]:w-4 [&>svg]:h-4"><Icon svg={settingsItem.icon} /></span>
+            <span className={`w-4 h-4 shrink-0 [&>svg]:w-4 [&>svg]:h-4 ${view === 'settings' ? 'text-[#80c324]' : 'text-emerald-100/55'}`}>
+              <Icon svg={settingsItem.icon} />
+            </span>
             {!collapsed ? <span>Settings</span> : null}
           </button>
         ) : null}
@@ -364,7 +422,7 @@ export function Sidebar({
           type="button"
           onClick={onToggle}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={`hidden md:flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-gray-100 transition-colors ${
+          className={`hidden md:flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] text-emerald-100/55 hover:bg-white/[0.06] hover:text-white transition-colors ${
             collapsed ? 'justify-center px-0' : 'px-2.5'
           }`}
         >
@@ -378,13 +436,13 @@ export function Sidebar({
           type="button"
           onClick={() => setModal({ name: 'staff', id: user.id })}
           title={collapsed ? `${user.name} (${roleDisplay(user)})` : undefined}
-          className={`flex items-center gap-2.5 rounded-xl p-1.5 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors text-left ${collapsed ? 'justify-center' : ''}`}
+          className={`flex items-center gap-2.5 rounded-xl p-1.5 mt-0.5 bg-white/[0.04] hover:bg-white/[0.09] transition-colors text-left ${collapsed ? 'justify-center' : ''}`}
         >
-          <Avatar name={user.name} photo={user.photo} size={32} fontSize={11} id="topAvatar" />
+          <Avatar name={user.name} photo={user.photo} size={30} fontSize={10.5} />
           {!collapsed ? (
             <div className="min-w-0 flex-1">
-              <div id="topName" className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">{user.name}</div>
-              <div id="topRole" className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">{roleDisplay(user)}</div>
+              <div className="text-xs font-semibold text-white truncate">{user.name}</div>
+              <div className="text-[10.5px] text-emerald-100/50 truncate">{roleDisplay(user)}</div>
             </div>
           ) : null}
         </button>
@@ -401,7 +459,7 @@ export function ToastHost() {
       id="toast"
       role="status"
       key={toastKey}
-      className="fixed bottom-5 right-5 z-50 rounded-xl bg-gray-900 dark:bg-zinc-100 text-white dark:text-gray-900 px-4 py-2.5 text-xs font-medium shadow-xl max-w-sm"
+      className="fixed bottom-5 right-5 z-50 rounded-xl bg-[#0e1f18] dark:bg-zinc-100 text-white dark:text-gray-900 px-4 py-2.5 text-xs font-medium shadow-xl max-w-sm border border-white/10"
     >
       {toastMsg}
     </div>
@@ -424,9 +482,9 @@ export function Greeting({ user }: { user: User }) {
     <div
       id="greeting"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-full bg-gray-900 dark:bg-zinc-800 text-white px-3.5 py-2 shadow-xl border border-white/10"
+      className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-full bg-[#0e1f18] text-white px-3.5 py-2 shadow-xl border border-white/15"
     >
-      <Avatar name={user.name} photo={user.photo} size={26} fontSize={10} />
+      <Avatar name={user.name} photo={user.photo} size={24} fontSize={10} />
       <span className="text-xs font-semibold">{g}, {user.name.split(' ')[0]}</span>
     </div>
   );

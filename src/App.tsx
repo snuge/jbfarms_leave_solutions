@@ -72,7 +72,7 @@ function Root() {
   if (!user) return <Login />;
 
   return (
-    <div id="appShell" className="flex w-full h-dvh overflow-hidden bg-[#f6f7f8] dark:bg-[#111214]">
+    <div id="appShell" className="flex w-full h-dvh overflow-hidden">
       {mobileNavOpen ? (
         <div
           className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden"
@@ -86,23 +86,25 @@ function Root() {
         onToggle={toggleSidebar}
         onNavigate={() => setMobileNavOpen(false)}
       />
-      <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-5 lg:px-8 pb-12">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
         <Topbar user={user} onOpenMobileNav={() => setMobileNavOpen(true)} />
-        <Greeting user={user} />
-        {view === 'dashboard' ? <Dashboard user={user} /> : null}
-        {view === 'apply' ? <Apply user={user} /> : null}
-        {view === 'myapps' ? <MyApps user={user} /> : null}
-        {view === 'calendar' ? <CalendarPage /> : null}
-        {view === 'approvals' ? <Approvals user={user} /> : null}
-        {view === 'team' ? <Team user={user} /> : null}
-        {view === 'employees' ? <Employees user={user} /> : null}
-        {view === 'departments' ? <Departments user={user} /> : null}
-        {view === 'leavetypes' ? <LeaveTypes user={user} /> : null}
-        {view === 'holidays' ? <Holidays user={user} /> : null}
-        {view === 'allapps' ? <AllApps /> : null}
-        {view === 'reports' ? <Reports /> : null}
-        {view === 'settings' ? <Settings user={user} /> : null}
-      </main>
+        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-5 lg:px-7 py-5 pb-12">
+          <Greeting user={user} />
+          {view === 'dashboard' ? <Dashboard user={user} /> : null}
+          {view === 'apply' ? <Apply user={user} /> : null}
+          {view === 'myapps' ? <MyApps user={user} /> : null}
+          {view === 'calendar' ? <CalendarPage /> : null}
+          {view === 'approvals' ? <Approvals user={user} /> : null}
+          {view === 'team' ? <Team user={user} /> : null}
+          {view === 'employees' ? <Employees user={user} /> : null}
+          {view === 'departments' ? <Departments user={user} /> : null}
+          {view === 'leavetypes' ? <LeaveTypes user={user} /> : null}
+          {view === 'holidays' ? <Holidays user={user} /> : null}
+          {view === 'allapps' ? <AllApps /> : null}
+          {view === 'reports' ? <Reports /> : null}
+          {view === 'settings' ? <Settings user={user} /> : null}
+        </main>
+      </div>
       <DetailDialog user={user} />
       <ProgressDialog />
       <LetterDialog />

@@ -4,7 +4,7 @@ export function Card({ children, className = '', id }: { children: ReactNode; cl
   return (
     <div
       id={id}
-      className={`rounded-2xl border border-gray-200/80 dark:border-zinc-800 bg-white dark:bg-[#181a1d] p-5 sm:p-6 shadow-[0_1px_2px_rgba(17,24,39,0.03)] ${className}`}
+      className={`rounded-2xl border border-emerald-950/[0.08] dark:border-white/[0.08] bg-white/95 dark:bg-[#171c1a]/95 backdrop-blur-xs p-5 shadow-[0_2px_10px_rgba(11,77,54,0.045)] ${className}`}
     >
       {children}
     </div>
@@ -13,11 +13,11 @@ export function Card({ children, className = '', id }: { children: ReactNode; cl
 
 type BadgeTone = 'green' | 'amber' | 'red' | 'neutral' | 'blue';
 const BADGE_STYLES: Record<BadgeTone, string> = {
-  green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
+  green: 'bg-emerald-50 text-[#046a38] dark:bg-emerald-500/15 dark:text-emerald-400',
   amber: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
   red: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400',
   blue: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400',
-  neutral: 'bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-300',
+  neutral: 'bg-[#eef4f0] text-emerald-950/70 dark:bg-white/[0.07] dark:text-zinc-300',
 };
 
 export function Badge({ children, tone = 'neutral', className = '' }: { children: ReactNode; tone?: BadgeTone; className?: string }) {
@@ -46,10 +46,10 @@ export function StatusPill({ status, label }: { status: string; label?: string }
 type BtnVariant = 'primary' | 'ghost' | 'danger' | 'approve' | 'link';
 const BTN_STYLES: Record<BtnVariant, string> = {
   primary: 'bg-[#046a38] text-white border-[#046a38] hover:bg-[#03532c] dark:bg-emerald-600 dark:border-emerald-600 dark:hover:bg-emerald-700',
-  ghost: 'bg-white dark:bg-[#181a1d] text-gray-800 dark:text-gray-200 border-gray-200 dark:border-zinc-700 hover:bg-gray-50 dark:hover:bg-zinc-800',
+  ghost: 'bg-white dark:bg-[#171c1a] text-gray-800 dark:text-gray-200 border-emerald-950/12 dark:border-white/12 hover:bg-[#f2f7f3] dark:hover:bg-white/[0.06]',
   danger: 'bg-red-600 text-white border-red-600 hover:bg-red-700',
-  approve: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30',
-  link: 'bg-transparent border-transparent text-[#046a38] dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-zinc-800 px-2 py-1',
+  approve: 'bg-emerald-50 text-[#046a38] border-emerald-200 hover:bg-[#046a38] hover:text-white dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30 dark:hover:bg-emerald-600 dark:hover:text-white',
+  link: 'bg-transparent border-transparent text-[#046a38] dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-white/[0.06] px-2 py-1',
 };
 
 export function Button({
@@ -72,7 +72,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
     <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
       <div>
         <h2 className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-gray-100 m-0">{title}</h2>
-        {subtitle ? <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 mb-0">{subtitle}</p> : null}
+        {subtitle ? <p className="text-xs text-emerald-950/60 dark:text-zinc-400 mt-0.5 mb-0">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -80,7 +80,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 export const INPUT_CLS =
-  'w-full rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-[13px] text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:border-[#046a38] focus:outline-none focus:ring-2 focus:ring-[#046a38]/15 transition';
+  'w-full rounded-xl border border-emerald-950/15 dark:border-white/12 bg-white dark:bg-[#111614] px-3 py-1.5 text-[13px] text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:border-[#046a38] focus:outline-none focus:ring-2 focus:ring-[#046a38]/15 transition';
 
 export const SELECT_CLS =
-  'rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-gray-800 dark:text-gray-100 focus:border-[#046a38] focus:outline-none cursor-pointer';
+  'rounded-xl border border-emerald-950/15 dark:border-white/12 bg-white dark:bg-[#111614] px-2.5 py-1.5 text-xs font-medium text-gray-800 dark:text-gray-100 focus:border-[#046a38] focus:outline-none cursor-pointer';
