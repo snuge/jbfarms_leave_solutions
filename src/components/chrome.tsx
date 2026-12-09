@@ -16,7 +16,7 @@ function mark(text: string, q: string): string {
   return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
 }
 
-export function Topbar({ user }: { user: User }) {
+export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav: () => void }) {
   const db = useDb();
   const { showView, setModal, view } = useUI();
   const [q, setQ] = useState('');
@@ -71,24 +71,30 @@ export function Topbar({ user }: { user: User }) {
 
   const unread = db.notifications.filter((n) => n.userId === user.id && !n.read);
   const mine = db.notifications.filter((n) => n.userId === user.id).slice(-10).reverse();
+  const activeLabel = nav.find((n) => n.key === view)?.label ?? 'Dashboard';
+  const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
-    <div className="top">
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+    <header className="top">
+      <div className="top-left">
+        <button type="button" className="mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileNav}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
         <div>
-          <h1 id="pageTitle">{view === 'dashboard' ? 'Leave Management' : nav.find((n) => n.key === view)?.label}</h1>
+          <h1 id="pageTitle">{activeLabel}</h1>
           <div className="crumb">
-            <b>{nav.find((n) => n.key === view)?.label ?? 'Leave Management'}</b>{' '}
-            <span>/ <span id="crumbPage">{nav.find((n) => n.key === view)?.label ?? 'Leave Management'}</span></span>
+            <span>{todayLabel}</span>
+            <span className="crumb-sep">·</span>
+            <b>{roleDisplay(user)}</b>
           </div>
         </div>
       </div>
       <div className="topright">
-        <div className="searchwrap" ref={searchRef} style={{ position: 'relative' }}>
+        <div className="searchwrap" ref={searchRef}>
           <label className="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             <input
-              id="globalSearch" type="search" placeholder="Search anything ( / )" role="combobox"
+              id="globalSearch" type="search" placeholder="Search staff, requests..." role="combobox"
               aria-expanded={open} aria-controls="searchPop" autoComplete="off" value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -111,6 +117,7 @@ export function Topbar({ user }: { user: User }) {
                 }
               }}
             />
+            <kbd className="search-kbd">/</kbd>
           </label>
           {open && q.trim() ? (
             <div id="searchPop" className="searchpop open" role="listbox" aria-label="Search results">
@@ -150,8 +157,8 @@ export function Topbar({ user }: { user: User }) {
             <span className="dotn" id="bellCount" style={{ display: unread.length ? 'grid' : 'none' }}>{unread.length}</span>
           </button>
           {bellOpen ? (
-            <div className="notifpop open" id="notifPop" style={{ padding: 6 }}>
-              <div className="row" style={{ padding: '6px 10px' }}>
+            <div className="notifpop open" id="notifPop">
+              <div className="row" style={{ padding: '6px 10px 8px' }}>
                 <b>Notifications</b>
                 <button className="x" aria-label="Close" onClick={() => setBellOpen(false)}>×</button>
               </div>
@@ -192,35 +199,74 @@ export function Topbar({ user }: { user: User }) {
             </div>
           ) : null}
         </div>
-        <div className="user" onClick={() => setModal({ name: 'staff', id: user.id })} style={{ cursor: 'pointer' }}>
+        <button type="button" className="user" onClick={() => setModal({ name: 'staff', id: user.id })}>
           <Avatar name={user.name} photo={user.photo} id="topAvatar" />
-          <div>
+          <div className="user-meta">
             <strong id="topName">{user.name}</strong>
             <small id="topRole">{roleDisplay(user)}</small>
           </div>
-        </div>
+        </button>
       </div>
-    </div>
+    </header>
   );
 }
 
-export function Sidebar({ user }: { user: User }) {
+export function Sidebar({
+  user,
+  collapsed,
+  onToggle,
+  onNavigate,
+}: {
+  user: User;
+  collapsed: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+}) {
   const { showView, view } = useUI();
   const nav = navItemsFor(user, ICONS);
   return (
-    <aside id="sidebar">
+    <aside id="sidebar" className={collapsed ? 'collapsed' : ''}>
       <div className="brand">
-        <img className="brand-full" src="/assets/logo/logo-full.svg" alt="JB Farms Limited logo" />
-        <img className="brand-jb" src="/assets/logo/logo-mark.svg" alt="JB Farms" />
-        <small>LEAVE MANAGEMENT • V15</small>
+        <div className="brand-row">
+          <div className="brand-logo" onClick={() => { showView('dashboard'); onNavigate(); }} style={{ cursor: 'pointer' }}>
+            <img className="brand-full" src="/assets/logo/logo-full.svg" alt="JB Farms Limited" />
+            <img className="brand-jb" src="/assets/logo/logo-mark.svg" alt="JB Farms" />
+          </div>
+          <button
+            type="button"
+            className="rail-toggle"
+            onClick={onToggle}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              {collapsed
+                ? <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16M13 10l2 2-2 2" /></>
+                : <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16M15 10l-2 2 2 2" /></>}
+            </svg>
+          </button>
+        </div>
+        <small>LEAVE MANAGEMENT</small>
       </div>
-      <div id="nav">
+      <nav id="nav" aria-label="Main navigation">
         {nav.map((n) => (
-          <button key={n.key} className={'nav' + (view === n.key ? ' on' : '')} data-nav={n.key} title={n.label} aria-label={n.label} onClick={() => showView(n.key)}>
-            <Icon svg={n.icon} />{n.label}{n.badge ? <span className="badge">{n.badge}</span> : null}
+          <button
+            key={n.key}
+            className={'nav' + (view === n.key ? ' on' : '')}
+            data-nav={n.key}
+            title={collapsed ? n.label : undefined}
+            aria-label={n.label}
+            onClick={() => {
+              showView(n.key);
+              onNavigate();
+            }}
+          >
+            <Icon svg={n.icon} />
+            <span className="nav-label">{n.label}</span>
+            {n.badge ? <span className="badge">{n.badge}</span> : null}
           </button>
         ))}
-      </div>
+      </nav>
     </aside>
   );
 }
@@ -240,12 +286,8 @@ export function Greeting({ user }: { user: User }) {
   useEffect(() => {
     if (greetKey === 0) return;
     setShow(true);
-    const t1 = window.setTimeout(() => setShow(true), 180);
     const t2 = window.setTimeout(() => setShow(false), 3200);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
+    return () => window.clearTimeout(t2);
   }, [greetKey]);
   const h = new Date().getHours();
   const g = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';

@@ -1,63 +1,82 @@
-/* JB Farms v12: css/responsive.css - responsive rules. */
-@media(max-width:1100px){.upper{grid-template-columns:1fr 1fr}.mid{grid-template-columns:1fr 1fr}.layout2{grid-template-columns:1fr}.logincard{grid-template-columns:1fr}}
-@media(max-width:640px){.upper,.mid,.form-grid,.grid2,.grid3{grid-template-columns:1fr}.search{width:160px}.app{margin:0;border-radius:0}aside{height:auto}.top{flex-wrap:wrap;margin:-20px -22px 18px}}
-/* Responsive rules: mobile-first skill (320/768/1024) + Responsive skill checks */
+/* JB Farms: responsive layout rules for tablet and mobile. */
+.card,.upper .card,.dash-split>div,.dash-col>div{min-width:0}
+.tablewrap{max-width:100%;-webkit-overflow-scrolling:touch}
+
+@media(max-width:1120px){
+  .upper{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dash-split{grid-template-columns:1fr}
+}
+
 @media(max-width:900px){
-.topright .search{width:200px}
+  .search{width:200px}
+  main{padding:0 18px 28px}
+  .top{margin:0 -18px 18px;padding:12px 18px}
 }
+
 @media(max-width:768px){
-aside{width:56px;padding:0 6px 14px}
-aside:hover,aside:focus-within{width:220px;padding:0 14px 14px}
-.nav{min-height:44px}
-.nav svg{width:19px;height:19px}
-main{padding:14px 14px 20px}
-.top{margin:-14px -14px 14px;padding:12px 14px;flex-wrap:wrap;row-gap:10px}
-.top h1{font-size:18px}
-.topright{width:100%;flex-wrap:wrap}
-.topright .search{flex:1 1 150px;width:auto}
-.user{display:none}
-.card{padding:14px}
-.upper{grid-template-columns:1fr 1fr;gap:10px}.upper.kpi2{grid-template-columns:1fr}
-.kpi .sub{display:block;margin-top:6px;line-height:1.5}
-.kpi-chart span{font-size:11.5px;line-height:1.55}
-.kpi .num{font-size:26px;margin:8px 0 6px}
-input,select,textarea{font-size:16px}
-.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
-.sq{width:44px;height:44px;flex:0 0 44px}
-.calnav button{width:36px;height:36px}
-form .row .btn{flex:1}
-.loginwrap{padding:12px}
-.loginleft,.loginright{padding:20px}
-#greeting p{max-width:150px}
-#toast{left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));max-width:none}
-dialog{width:94vw;max-height:92dvh;overflow-y:auto}
-.tablewrap{-webkit-overflow-scrolling:touch}
+  .mobile-menu-btn{display:inline-flex}
+  aside,aside.collapsed{
+    position:fixed;
+    top:0;left:0;bottom:0;
+    width:260px;flex:0 0 260px;
+    padding:16px 14px 20px;
+    transform:translateX(-105%);
+    transition:transform .24s var(--ease);
+    z-index:90;
+    box-shadow:var(--shadow-lg);
+  }
+  .app.mobile-nav-open aside,.app.mobile-nav-open aside.collapsed{
+    transform:translateX(0);
+  }
+  aside.collapsed .brand{align-items:flex-start}
+  aside.collapsed .brand-row{flex-direction:row}
+  aside.collapsed .brand-full{display:block}
+  aside.collapsed .brand-jb{display:none}
+  aside.collapsed .brand small{display:block}
+  aside.collapsed .nav{justify-content:flex-start;padding:0 12px;gap:11px}
+  aside.collapsed .nav-label{display:inline}
+  aside.collapsed .nav .badge{position:static;margin-left:auto;font-size:10.5px;padding:1px 7px;line-height:normal}
+  .rail-toggle{display:none}
+
+  .nav-backdrop{
+    display:block;position:fixed;inset:0;
+    background:rgba(12,34,24,.38);backdrop-filter:blur(3px);
+    z-index:80;
+  }
+
+  main{padding:0 14px 24px}
+  .top{margin:0 -14px 16px;padding:10px 14px;min-height:60px;flex-wrap:wrap;row-gap:10px}
+  .top h1{font-size:18px;line-height:22px}
+  .topright{width:100%;justify-content:space-between}
+  .searchwrap{flex:1 1 auto;min-width:0}
+  .search{width:100%}
+  .search-kbd{display:none}
+  .user-meta{display:none}
+  .user{padding:3px;border-radius:50%}
+
+  .card{padding:16px}
+  .grid2,.grid3,.form-grid{grid-template-columns:1fr}
+  input,select,textarea{font-size:16px}
+  .btn{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+  dialog{width:94vw;max-height:92dvh;overflow-y:auto}
+  #toast{left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));max-width:none}
 }
-.card,.upper .card,.layout2>div,.mid>div{min-width:0}
-.tablewrap{max-width:100%}
+
 @media(max-width:640px){
-.notifpop{position:fixed;left:12px;right:12px;top:auto;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;max-width:none;max-height:60dvh;overflow-y:auto}
-#typeRows .trow{flex-basis:100%}
+  .notifpop{
+    position:fixed;left:12px;right:12px;top:auto;
+    bottom:calc(12px + env(safe-area-inset-bottom));
+    width:auto;max-width:none;max-height:62dvh;overflow-y:auto;
+  }
+  .qrow{flex-wrap:wrap}
+  .qact{width:100%;justify-content:flex-end}
+  .toolbar{width:100%}
+  .tsearch{flex:1 1 160px;width:auto}
 }
+
 @media(max-width:480px){
-.upper{grid-template-columns:1fr 1fr;gap:10px}.upper.kpi2{grid-template-columns:1fr}
-main{padding:12px 12px calc(18px + env(safe-area-inset-bottom))}
-.card{padding:12px}
-.kpi .num{font-size:22px}
-.kpi .lab{font-size:11px}
-.kpi .pill{margin:2px 6px 2px 0}
-.kpi .sub{display:block;margin-top:6px;line-height:1.5}
-.kpi-chart{margin-top:8px;padding-top:8px}
-.kpi-chart span{font-size:11px;line-height:1.55;display:block}
-.spark{height:48px}
-.pill{font-size:10px;padding:2px 6px}
-.toolbar{width:100%}
-.tsearch{flex:1 1 140px;width:auto}
-.demo button{padding:12px}
-#greeting{max-width:94vw}
-#greeting p{max-width:110px}
-}
-@media(hover:none){
-aside{transition:width .25s ease}
-.nav:active{background:#f0f5f1}
+  .upper{grid-template-columns:1fr;gap:12px}
+  .balance-grid{grid-template-columns:1fr}
+  .kpi .num{font-size:26px;line-height:30px}
+  .donut-split{flex-direction:column;align-items:flex-start}
 }

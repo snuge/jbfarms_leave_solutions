@@ -1,6 +1,6 @@
 import type { User } from '../types';
-import { initials } from '../lib/core';
 import { audit, entitlementFor, getDb, saveDb, useDb, userById } from '../lib/db';
+import { Avatar } from '../components/Avatar';
 import { useUI } from '../state/ui';
 
 // HR employee directory with annual-tier picker, add/edit, activate,
@@ -11,6 +11,8 @@ export function Employees({ user }: { user: User }) {
 
   function setTier(uid: number, days: number) {
     const d = getDb();
+    const target = d.users.find((x) => x.id === uid);
+    if (target) target.annualTier = days as 10 | 15 | 20;
     const y = new Date().getFullYear();
     const e = d.entitlements.find((x) => x.userId === uid && x.type === 'Annual Leave' && x.year === y);
     if (!e) d.entitlements.push({ userId: uid, type: 'Annual Leave', year: y, days });
@@ -36,7 +38,7 @@ export function Employees({ user }: { user: User }) {
             <tbody id="empTbody">
               {db.users.map((u) => (
                 <tr key={u.id}>
-                  <td><div className="who"><div className="avatar" style={{ width: 34, height: 34, fontSize: 11 }}>{initials(u.name)}</div><div><strong>{u.name}</strong><small>{u.email} • EMP-{String(u.id).padStart(4, '0')}</small></div></div></td>
+                  <td><div className="who"><Avatar name={u.name} photo={u.photo} size={34} fontSize={11} /><div><strong>{u.name}</strong><small>{u.reg_number || 'EMP-' + String(u.id).padStart(4, '0')} • {u.email}</small></div></div></td>
                   <td>{u.dept}</td>
                   <td>{u.role}</td>
                   <td>{userById(u.supervisorId)?.name || '—'}</td>

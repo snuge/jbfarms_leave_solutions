@@ -106,7 +106,7 @@ function migrateIdentity(d: Db) {
     }
   });
   if (changed) {
-    appendRecord('System', 'Migrated accounts to V13 registration numbers');
+    appendRecord('System', 'Migrated accounts to registration numbers');
     persist(d);
   }
 }
@@ -193,7 +193,7 @@ function migratePolicy(d: Db) {
     });
   });
   if (changed) {
-    appendRecord('System', 'Leave policy verified for V13: Casual 5, Exam 10, Maternity 60');
+    appendRecord('System', 'Leave policy verified: Casual 5, Exam 10, Maternity 60');
     persist(d);
   }
 }

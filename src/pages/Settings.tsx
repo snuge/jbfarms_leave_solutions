@@ -246,7 +246,6 @@ function Toggles({ user }: { user: User }) {
         </div>
       ) : null}
       {!pushOk ? <div className="muted" style={{ fontSize: 12 }}>Push alerts need a browser with push support plus a configured server key.</div> : <div className="muted" style={{ fontSize: 12 }}>Push asks permission only when you turn it on. iPhone needs the app installed to the home screen.</div>}
-      <div className="muted" style={{ fontSize: 12 }}>Version V15</div>
     </div>
   );
 }

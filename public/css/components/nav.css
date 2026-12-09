@@ -1,18 +1,100 @@
-/* JB Farms: css/components/nav.css - collapsed rail with consistent vertical rhythm. */
-#nav{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:6px 0}
-.brand{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px;min-height:76px;padding:10px 4px;border-bottom:1px solid #f0f3f0;margin-bottom:12px;flex:0 0 auto}
-.brand-jb{display:none;width:36px;height:36px;object-fit:contain}
-.brand-full{width:158px;max-width:100%;height:auto;display:block}
-.brand small{color:var(--mut2);font-size:10.5px;font-weight:600;letter-spacing:.04em}
-aside:not(:hover):not(:focus-within) .brand{align-items:center}
-aside:not(:hover):not(:focus-within) .brand-full{display:none}
-aside:not(:hover):not(:focus-within) .brand-jb{display:block}
-aside:not(:hover):not(:focus-within) .brand small{display:none}
-aside:hover .brand-jb,aside:focus-within .brand-jb{display:none}
-.nav{display:flex;align-items:center;gap:11px;min-height:44px;padding:0 12px;border-radius:12px;color:var(--mut);font-weight:500;font-size:13.5px;width:100%;background:none;border:0;text-align:left;margin-bottom:0;transition:background-color .15s ease,color .15s ease}
-aside:not(:hover):not(:focus-within) .nav{justify-content:center;align-items:center;padding:0;gap:0;font-size:0;position:relative}
-aside:not(:hover):not(:focus-within) .nav .badge{position:absolute;top:4px;right:4px;margin:0;padding:0 4px;font-size:9px}
+/* JB Farms: sidebar navigation with explicit collapse/expand toggle. */
+.brand{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:2px 2px 14px;
+  border-bottom:1px solid var(--line);
+  margin-bottom:12px;
+  flex:0 0 auto;
+}
+.brand-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.brand-logo{display:flex;align-items:center;min-width:0}
+.brand-full{width:146px;max-width:100%;height:auto;display:block}
+.brand-jb{display:none;width:34px;height:34px;object-fit:contain}
+.brand small{color:var(--mut2);font-size:10px;font-weight:700;letter-spacing:.1em;padding-left:2px}
+
+.rail-toggle{
+  width:32px;height:32px;border-radius:9px;border:1px solid var(--line);
+  background:#f7faf8;color:var(--mut);display:grid;place-items:center;flex:0 0 32px;
+  transition:background-color .15s ease,color .15s ease,border-color .15s ease;
+}
+.rail-toggle:hover{background:#e9f4ee;color:var(--deep);border-color:#c8dfd2}
+.rail-toggle svg{width:16px;height:16px}
+
+aside.collapsed .brand{align-items:center;padding-bottom:12px}
+aside.collapsed .brand-row{flex-direction:column;gap:10px}
+aside.collapsed .brand-full{display:none}
+aside.collapsed .brand-jb{display:block}
+aside.collapsed .brand small{display:none}
+
+#nav{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-start;
+  gap:4px;
+  padding:2px 0 8px;
+}
+.nav{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  min-height:40px;
+  padding:0 12px;
+  border-radius:10px;
+  color:var(--mut);
+  font-weight:500;
+  font-size:13.5px;
+  width:100%;
+  background:transparent;
+  border:0;
+  text-align:left;
+  white-space:nowrap;
+  position:relative;
+  transition:background-color .15s ease,color .15s ease;
+}
 .nav svg{width:18px;height:18px;flex:0 0 18px}
-.nav:hover{background:#f0f5f1;color:var(--ink)}
-.nav.on{background:var(--teal-700);color:#fff;font-weight:600}
-.nav .badge{margin-left:auto;background:var(--red);color:#fff;border-radius:99px;padding:1px 6px;font-size:11px;font-weight:700}
+.nav-label{overflow:hidden;text-overflow:ellipsis}
+.nav:hover{background:#f1f6f3;color:var(--ink)}
+.nav.on{
+  background:var(--deep);
+  color:#ffffff;
+  font-weight:600;
+  box-shadow:0 4px 12px rgba(4,106,56,.22);
+}
+.nav.on:hover{background:var(--deep2);color:#ffffff}
+.nav .badge{
+  margin-left:auto;
+  background:var(--red);
+  color:#fff;
+  border-radius:999px;
+  padding:1px 7px;
+  font-size:10.5px;
+  font-weight:700;
+}
+.nav.on .badge{background:#ffffff;color:var(--deep)}
+
+aside.collapsed .nav{
+  justify-content:center;
+  padding:0;
+  gap:0;
+}
+aside.collapsed .nav-label{display:none}
+aside.collapsed .nav .badge{
+  position:absolute;
+  top:3px;
+  right:5px;
+  margin:0;
+  padding:0 5px;
+  font-size:9.5px;
+  line-height:15px;
+}
