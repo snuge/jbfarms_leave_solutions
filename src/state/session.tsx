@@ -65,8 +65,21 @@ function attempts(): Record<string, { n: number; until: number }> {
   }
 }
 
+const SESSION_UID_KEY = 'jbfarms-session-uid';
+
+function readSavedUid(): number | null {
+  try {
+    const raw = localStorage.getItem(SESSION_UID_KEY);
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && userById(n)?.active ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [userId, setUserId] = useState<number | null>(null);
+  const [userId, setUserId] = useState<number | null>(() => readSavedUid());
   const [loginError, setLoginError] = useState('');
   const [greetKey, setGreetKey] = useState(0);
 
@@ -97,12 +110,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     setLoginError('');
     setUserId(u.id);
+    try {
+      localStorage.setItem(SESSION_UID_KEY, String(u.id));
+    } catch {
+      /* ignore */
+    }
     setGreetKey((k) => k + 1);
     return true;
   }, []);
 
   const signOut = useCallback(() => {
     setUserId(null);
+    try {
+      localStorage.removeItem(SESSION_UID_KEY);
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   const user = userId != null ? userById(userId) ?? null : null;
