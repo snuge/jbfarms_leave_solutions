@@ -20,7 +20,7 @@ export function Login() {
         className="pointer-events-none fixed inset-0 z-0 grid place-items-center overflow-hidden"
       >
         <img
-          src="/assets/logo/logo-full.png"
+          src="/assets/logo/logo-full.svg"
           alt=""
           className="w-[clamp(260px,38vmin,560px)] h-auto opacity-20 translate-x-[4%] translate-y-[3%]"
           style={{ filter: 'drop-shadow(0 24px 48px rgba(11,77,54,0.25)) saturate(1.05)' }}
@@ -45,9 +45,9 @@ export function Login() {
           }}
         >
           <img
-            src="/assets/logo/logo-full.png"
+            src="/assets/logo/logo-full.svg"
             alt="JB Farms Limited logo"
-            className="w-[min(220px,64%)] h-auto block"
+            className="w-[min(230px,68%)] h-auto block"
           />
         </div>
 

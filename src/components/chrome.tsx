@@ -346,7 +346,12 @@ export function Sidebar({
         onClick={() => { showView('dashboard'); onNavigate(); }}
         className={`flex items-center gap-2.5 pb-4 mb-2 border-b border-white/[0.07] cursor-pointer ${collapsed ? 'justify-center' : 'px-1.5'}`}
       >
-        <img src="/assets/logo/logo-mark.svg" alt="JB Farms" className="w-8 h-8 object-contain shrink-0" />
+        <svg viewBox="0 0 140 140" fill="none" className="w-8 h-8 shrink-0" aria-hidden="true">
+          <circle cx="38" cy="22" r="11" fill="#16a34a" />
+          <path d="M38 48V101C38 118 28 126 15 126" stroke="#16a34a" strokeWidth="19" strokeLinecap="round" />
+          <path d="M70 24V119" stroke="#80c324" strokeWidth="19" strokeLinecap="round" />
+          <path d="M70 76C70 58.5 82.5 46 99.5 46C117 46 129.5 60 129.5 83C129.5 106 117 120 99.5 120C82.5 120 70 107.5 70 90" stroke="#80c324" strokeWidth="18.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
         {!collapsed ? (
           <div className="min-w-0 leading-tight">
             <div className="text-[14px] font-bold tracking-tight text-white">JB Farms</div>
