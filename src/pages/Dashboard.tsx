@@ -245,7 +245,7 @@ export function Dashboard({ user }: { user: User }) {
                 <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 mb-0">Generate official leave letters and verify supporting documents</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'emp' })}>+ Add Staff</Button>
+                <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'emp', id: null })}>+ Add Staff</Button>
                 <Button variant="link" size="sm" onClick={() => showView('allapps')}>All records →</Button>
               </div>
             </div>
