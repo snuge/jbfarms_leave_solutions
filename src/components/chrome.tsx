@@ -33,7 +33,17 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   settings: 'Settings',
 };
 
-export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav: () => void }) {
+export function Topbar({
+  user,
+  collapsed,
+  onToggleSidebar,
+  onOpenMobileNav,
+}: {
+  user: User;
+  collapsed: boolean;
+  onToggleSidebar: () => void;
+  onOpenMobileNav: () => void;
+}) {
   const db = useDb();
   const { showView, setModal, view } = useUI();
   const [q, setQ] = useState('');
@@ -124,6 +134,20 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="hidden md:grid w-8 h-8 rounded-lg border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] hover:bg-emerald-50 dark:hover:bg-white/[0.08] place-items-center text-gray-600 dark:text-zinc-300 shrink-0 transition-colors"
+        >
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+            {collapsed ? <path d="M13 10l2 2-2 2" /> : <path d="M15 10l-2 2 2 2" />}
           </svg>
         </button>
 
@@ -338,13 +362,11 @@ export function Sidebar({
   user,
   collapsed,
   mobileOpen,
-  onToggle,
   onNavigate,
 }: {
   user: User;
   collapsed: boolean;
   mobileOpen: boolean;
-  onToggle: () => void;
   onNavigate: () => void;
 }) {
   const { showView, setModal, view } = useUI();
@@ -486,20 +508,6 @@ export function Sidebar({
 
       <div className="pt-3 mt-2 border-t border-white/12 flex flex-col gap-1">
         {settingsItem ? renderItem(settingsItem) : null}
-
-        <button
-          type="button"
-          onClick={onToggle}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={`hidden md:flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] text-emerald-50/70 hover:bg-white/10 hover:text-white transition-colors ${
-            collapsed ? 'justify-center px-0' : 'px-2.5'
-          }`}
-        >
-          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            {collapsed ? <path d="M9 6l6 6-6 6" /> : <path d="M15 6l-6 6 6 6" />}
-          </svg>
-          {!collapsed ? <span>Collapse</span> : null}
-        </button>
 
         <button
           type="button"

@@ -83,11 +83,15 @@ function Root() {
         user={user}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileNavOpen}
-        onToggle={toggleSidebar}
         onNavigate={() => setMobileNavOpen(false)}
       />
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-        <Topbar user={user} onOpenMobileNav={() => setMobileNavOpen(true)} />
+        <Topbar
+          user={user}
+          collapsed={sidebarCollapsed}
+          onToggleSidebar={toggleSidebar}
+          onOpenMobileNav={() => setMobileNavOpen(true)}
+        />
         <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-5 lg:px-7 py-5 pb-12">
           <Greeting user={user} />
           {view === 'dashboard' ? <Dashboard user={user} /> : null}

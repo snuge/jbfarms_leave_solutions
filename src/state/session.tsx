@@ -51,11 +51,12 @@ interface Session {
   user: User | null;
   loginError: string;
   signIn: (reg: string, pw: string) => boolean;
+  signInAs: (uid: number) => void;
   signOut: () => void;
   greetKey: number;
 }
 
-const SessionCtx = createContext<Session>({ user: null, loginError: '', signIn: () => false, signOut: () => {}, greetKey: 0 });
+const SessionCtx = createContext<Session>({ user: null, loginError: '', signIn: () => false, signInAs: () => {}, signOut: () => {}, greetKey: 0 });
 
 function attempts(): Record<string, { n: number; until: number }> {
   try {
@@ -119,8 +120,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
+  const signInAs = useCallback((uid: number) => {
+    const u = userById(uid);
+    if (!u || !u.active) return;
+    setLoginError('');
+    setUserId(u.id);
+    try {
+      localStorage.setItem(SESSION_UID_KEY, String(u.id));
+    } catch {
+      /* ignore */
+    }
+    setGreetKey((k) => k + 1);
+  }, []);
+
   const signOut = useCallback(() => {
     setUserId(null);
+    setLoginError('');
     try {
       localStorage.removeItem(SESSION_UID_KEY);
     } catch {
@@ -129,7 +144,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const user = userId != null ? userById(userId) ?? null : null;
-  const value = useMemo(() => ({ user, loginError, signIn, signOut, greetKey }), [user, loginError, signIn, signOut, greetKey]);
+  const value = useMemo(() => ({ user, loginError, signIn, signInAs, signOut, greetKey }), [user, loginError, signIn, signInAs, signOut, greetKey]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
 
