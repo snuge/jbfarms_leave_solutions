@@ -58,9 +58,9 @@ function LeaveTimelineRibbon({ leave, dept, color }: { leave: Leave; dept?: stri
   return (
     <div className="rounded-xl border border-emerald-950/[0.07] dark:border-white/[0.07] bg-[#f7fbf8] dark:bg-white/[0.025] px-3 py-2.5">
       <div className="flex items-center justify-between text-[10.5px] text-gray-400 mb-2">
-        <span className="font-semibold uppercase tracking-wider">{days[0].month}{days[days.length - 1].month !== days[0].month ? `–${days[days.length - 1].month}` : ''}</span>
+        <span className="font-semibold uppercase tracking-wider">Off-Days Timeline · {days[0].month}{days[days.length - 1].month !== days[0].month ? `–${days[days.length - 1].month}` : ''}</span>
         <span className="text-[#1b6546] dark:text-emerald-400 font-medium">
-          Back {new Date(backISO + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+          Back {new Date(backISO + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
         </span>
       </div>
 
@@ -188,12 +188,12 @@ function PendingDecisionsTriage({
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">{u.name}</div>
                     <div className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">
-                      {l.type.replace(' Leave', '')} · {shortDate}
+                      {u.dept} · {l.type.replace(' Leave', '')} · {shortDate}
                     </div>
                   </div>
                 </div>
                 <span
-                  title={late ? `Overdue ${age}d` : 'Pending'}
+                  title={late ? `Overdue ${age}d` : 'Within SLA'}
                   className={`w-2 h-2 rounded-full shrink-0 ${late ? 'bg-red-500' : 'bg-amber-400'}`}
                 />
               </button>
@@ -201,53 +201,57 @@ function PendingDecisionsTriage({
           })}
         </div>
 
-        {/* Right Detail Triage Pane — Airy, Minimal Text, Visual Timeline Focus */}
+        {/* Right Detail Triage Pane + Timeline Ribbon */}
         {activeLeave && activeUser ? (
-          <div className="lg:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-4">
-            {/* Compact Person + Leave Header (replaces redundant 3-box summary row) */}
-            <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="lg:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+            {/* Person Header */}
+            <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar name={activeUser.name} photo={activeUser.photo} size={36} fontSize={12} />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{activeUser.name}</span>
-                    <span className="text-[11px] text-gray-400 truncate">{activeUser.dept}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-zinc-300 mt-0.5">
-                    <i className="w-2 h-2 rounded-full shrink-0" style={{ background: activeColor }} />
-                    <span className="font-medium">{activeLeave.type.replace(' Leave', '')}</span>
-                    <span className="text-gray-300 dark:text-zinc-600">·</span>
-                    <span className="tabular-nums">{period(activeLeave)} ({activeDays}d)</span>
+                  <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{activeUser.name}</div>
+                  <div className="text-[11.5px] text-gray-500 dark:text-zinc-400 truncate">
+                    {activeUser.title} · {activeUser.dept}
                   </div>
                 </div>
               </div>
+              <Badge tone={activeOverdue ? 'red' : 'amber'}>
+                {activeOverdue ? `Overdue · ${activeAge}d` : `${activeStep ? stepLabel(activeStep) : 'Pending'} stage`}
+              </Badge>
+            </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {activeLeave.doc ? (
-                  <button
-                    type="button"
-                    onClick={() => setModal({ name: 'doc', id: activeLeave.id })}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-950/12 dark:border-white/12 bg-white dark:bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-gray-700 dark:text-zinc-200 hover:border-[#1b6546]"
-                  >
-                    📎 Doc
-                  </button>
-                ) : null}
-                <Badge tone={activeOverdue ? 'red' : 'amber'}>
-                  {activeOverdue ? `${activeAge}d late` : activeStep ? stepLabel(activeStep) : 'Pending'}
-                </Badge>
+            {/* Compact 3-Column Summary */}
+            <div className="grid grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-xl bg-[#f6faf7] dark:bg-white/[0.03] px-3 py-2">
+                <div className="text-[10.5px] text-gray-400">Leave Type</div>
+                <div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5 flex items-center gap-1.5 truncate">
+                  <i className="w-2 h-2 rounded-full shrink-0" style={{ background: activeColor }} />
+                  <span className="truncate">{activeLeave.type}</span>
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#f6faf7] dark:bg-white/[0.03] px-3 py-2">
+                <div className="text-[10.5px] text-gray-400">Dates &amp; Duration</div>
+                <div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5 tabular-nums truncate">
+                  {period(activeLeave)} ({activeDays}d)
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#f6faf7] dark:bg-white/[0.03] px-3 py-2">
+                <div className="text-[10.5px] text-gray-400">Queue State</div>
+                <div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5 truncate">
+                  {activeStep ? `Awaiting ${stepLabel(activeStep)}` : 'In review'}
+                </div>
               </div>
             </div>
 
-            {/* Per-Person Timeline Ribbon */}
+            {/* Per-Person Timeline Ribbon (from Concept 4) */}
             <LeaveTimelineRibbon leave={activeLeave} dept={activeUser.dept} color={activeColor} />
 
-            {/* Compact Workflow Steps + Actions */}
+            {/* Workflow Steps + Attachment Chip + Action Buttons */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-950/[0.06] dark:border-white/[0.06]">
-              <div className="flex items-center gap-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 {activeLeave.chain.map((st, idx) => {
                   const done = idx < activeLeave.stage;
                   const current = idx === activeLeave.stage;
-                  const shortStep = st === 'SUPERVISOR' ? 'Sup' : st === 'MANAGER' ? 'Mgr' : st === 'HR_MANAGER' ? 'HR' : stepLabel(st);
                   return (
                     <span key={st + idx} className="inline-flex items-center gap-1">
                       <span
@@ -259,12 +263,22 @@ function PendingDecisionsTriage({
                               : 'bg-gray-100 text-gray-400 dark:bg-white/[0.05] dark:text-zinc-500'
                         }`}
                       >
-                        {done ? '✓ ' : ''}{shortStep}
+                        {done ? '✓ ' : ''}{stepLabel(st)}
                       </span>
                       {idx < activeLeave.chain.length - 1 ? <span className="text-gray-300 dark:text-zinc-600">→</span> : null}
                     </span>
                   );
                 })}
+
+                {activeLeave.doc ? (
+                  <button
+                    type="button"
+                    onClick={() => setModal({ name: 'doc', id: activeLeave.id })}
+                    className="ml-1 inline-flex items-center gap-1 rounded-lg border border-emerald-950/12 dark:border-white/12 bg-white dark:bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-gray-700 dark:text-zinc-200 hover:border-[#1b6546]"
+                  >
+                    📎 {activeLeave.doc}
+                  </button>
+                ) : null}
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
@@ -284,7 +298,7 @@ function PendingDecisionsTriage({
                   size="sm"
                   onClick={() => setModal({ name: 'decide', id: activeLeave.id, action: 'Approved', override: false })}
                 >
-                  Approve
+                  Approve Request
                 </Button>
               </div>
             </div>
