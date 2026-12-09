@@ -61,7 +61,7 @@ export function Dashboard({ user }: { user: User }) {
                   className="py-2.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50/80 dark:hover:bg-zinc-800/40 -mx-2 px-2 rounded-lg transition-colors"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <Avatar user={u} size="sm" />
+                    <Avatar name={u.name} photo={u.photo} size={32} fontSize={11} />
                     <div className="min-w-0">
                       <div className="text-[13px] font-medium text-gray-900 dark:text-gray-100 truncate">{u.name}</div>
                       <div className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">
@@ -258,7 +258,7 @@ export function Dashboard({ user }: { user: User }) {
                   return (
                     <div key={l.id} className="py-3 flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
-                        <Avatar user={u} size="sm" />
+                        <Avatar name={u.name} photo={u.photo} size={32} fontSize={11} />
                         <div className="min-w-0">
                           <div className="text-[13px] font-semibold text-gray-900 dark:text-gray-100 truncate">
                             {u.name} <span className="font-normal text-gray-400">· {u.dept}</span>
@@ -322,7 +322,7 @@ export function Dashboard({ user }: { user: User }) {
                 return (
                   <div key={l.id} className="py-3.5 flex items-center justify-between gap-4">
                     <div className="flex items-start gap-3 min-w-0">
-                      <Avatar user={u} size="sm" />
+                      <Avatar name={u.name} photo={u.photo} size={32} fontSize={11} />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-[13px] font-semibold text-gray-900 dark:text-gray-100">{u.name}</span>
