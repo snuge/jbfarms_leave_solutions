@@ -2,8 +2,8 @@
 .card{
   background:var(--card);
   border:1px solid var(--line);
-  border-radius:14px;
-  padding:18px 20px;
+  border-radius:16px;
+  padding:22px 24px;
   box-shadow:var(--shadow-sm);
 }
 .card h2{font-size:14px;font-weight:600;margin:0;letter-spacing:-.01em;color:var(--ink)}
@@ -121,17 +121,17 @@ label.f select.sel{
 canvas{width:100%;height:auto;display:block}
 
 /* Non-table page layouts: Approvals, MyApps, Departments, Holidays, Employees */
-.page-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
 .page-head h2{font-size:17px;font-weight:600;letter-spacing:-.015em;margin:0;color:var(--ink)}
 .empty-panel{padding:36px 24px;text-align:center}
-.decision-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
-.bento-grid-3{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.decision-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(350px,1fr));gap:20px}
+.bento-grid-3{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
 
-.decision-card{display:flex;flex-direction:column;gap:14px}
+.decision-card{display:flex;flex-direction:column;gap:16px}
 .dc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .dc-meta{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
-  padding:10px 12px;border-radius:10px;background:var(--subtle);
+  display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:10px;
+  padding:12px 14px;border-radius:10px;background:var(--subtle);
 }
 .dc-meta span{display:block;font-size:10.5px}
 .dc-meta strong{display:block;font-size:12.5px;font-weight:600;color:var(--ink);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

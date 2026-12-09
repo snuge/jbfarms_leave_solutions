@@ -27,7 +27,7 @@
 [data-theme="dark"] .mini{color:#4ade80}
 .btn{
   border:1px solid transparent;border-radius:10px;padding:7px 14px;
-  font-weight:600;font-size:12.5px;cursor:pointer;
+  font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap;flex-shrink:0;
   transition:background-color .14s ease,color .14s ease,border-color .14s ease;
 }
 .btn:disabled{opacity:.4;cursor:not-allowed}
