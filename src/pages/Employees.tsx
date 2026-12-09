@@ -57,21 +57,42 @@ export function Employees({ user }: { user: User }) {
   const shown = list.slice(0, visibleCount);
   const hasMore = visibleCount < list.length;
 
-  // Simulated infinite scroll: unlock next 10 automatically as the user scrolls near the bottom
+  // Simulated infinite scroll: show exactly 10 by default; unlock next 10 as user scrolls down
   useEffect(() => {
     if (!hasMore) return;
     const el = sentinelRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisibleCount((prev) => Math.min(list.length, prev + PAGE_SIZE));
+    const scroller = el?.closest('main') ?? window;
+    let locked = false;
+
+    const unlockNext = () => {
+      if (locked) return;
+      locked = true;
+      setVisibleCount((prev) => Math.min(list.length, prev + PAGE_SIZE));
+      window.setTimeout(() => { locked = false; }, 220);
+    };
+
+    const onScroll = () => {
+      if (scroller instanceof HTMLElement) {
+        if (scroller.scrollTop > 20 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 60) {
+          unlockNext();
         }
-      },
-      { rootMargin: '120px' },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
+      }
+    };
+
+    const onWheel = (e: Event) => {
+      const we = e as WheelEvent;
+      if (we.deltaY > 15 && scroller instanceof HTMLElement) {
+        const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 40;
+        if (atBottom) unlockNext();
+      }
+    };
+
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    scroller.addEventListener('wheel', onWheel, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      scroller.removeEventListener('wheel', onWheel);
+    };
   }, [hasMore, list.length, visibleCount]);
 
   return (
