@@ -1,6 +1,7 @@
 import type { User } from '../types';
 import { todayISO } from '../lib/core';
 import { balance, canDecide, onLeaveToday, scopeFor, useDb, userById, workingDays } from '../lib/db';
+import { Badge, Card } from './ui';
 
 type BadgeTone = 'green' | 'amber' | 'red' | 'neutral';
 
@@ -10,21 +11,17 @@ export function Kpis({ user }: { user: User }) {
   const total = on.length;
   const activeCount = db.users.filter((u) => u.active).length;
 
-  const card = (
-    label: string,
-    value: string | number,
-    badge: string,
-    caption: string,
-    tone: BadgeTone = 'neutral',
-  ) => (
-    <div className="card sky-kpi">
-      <div className="sky-kpi-top">
-        <span className="sky-kpi-label">{label}</span>
-        <span className={`sky-badge ${tone}`}>{badge}</span>
+  const card = (label: string, value: string | number, badge: string, caption: string, tone: BadgeTone = 'neutral') => (
+    <Card className="flex flex-col justify-between gap-2.5 h-full p-5!">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-gray-500 dark:text-zinc-400 truncate">{label}</span>
+        <Badge tone={tone}>{badge}</Badge>
       </div>
-      <div className="sky-kpi-val">{value}</div>
-      <div className="sky-kpi-cap">{caption}</div>
-    </div>
+      <div className="text-[28px] leading-none font-semibold tracking-tight text-gray-900 dark:text-gray-100 tabular-nums">
+        {value}
+      </div>
+      <div className="text-[11.5px] text-gray-400 dark:text-zinc-500">{caption}</div>
+    </Card>
   );
 
   if (user.role === 'EMPLOYEE') {
@@ -36,7 +33,7 @@ export function Kpis({ user }: { user: User }) {
       .sort((a, b) => a.start.localeCompare(b.start))[0];
     const deptOn = on.filter((l) => userById(l.userId)?.dept === user.dept).length;
     return (
-      <section className="upper">
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
         {card('Annual Leave Left', `${ab.remaining}d`, `${tier}d tier`, `${ab.used} used · ${ab.pend} pending`, 'green')}
         {card('Pending Requests', myPend, myPend ? 'in review' : 'all clear', 'Your active applications', myPend ? 'amber' : 'green')}
         {card(
@@ -58,7 +55,7 @@ export function Kpis({ user }: { user: User }) {
     const teamPend = db.leaves.filter((l) => l.status === 'Pending' && teamIds.includes(l.userId)).length;
     const awaitMe = db.leaves.filter((l) => l.status === 'Pending' && canDecide(l, user)).length;
     return (
-      <section className="upper">
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
         {card('Awaiting Approval', awaitMe, awaitMe ? 'action needed' : 'clear', 'Direct reports queue', awaitMe ? 'amber' : 'green')}
         {card('Team Off Today', teamOn, `${teamPend} pending`, 'Approved absences today', 'neutral')}
         {card('Team Pending', teamPend, 'all stages', 'Open team requests', teamPend ? 'amber' : 'neutral')}
@@ -81,7 +78,7 @@ export function Kpis({ user }: { user: User }) {
     const deptOn = on.filter((l) => userById(l.userId)?.dept === user.dept).length;
     const awaitMe = db.leaves.filter((l) => l.status === 'Pending' && canDecide(l, user)).length;
     return (
-      <section className="upper">
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
         {card('Awaiting Approval', awaitMe, awaitMe ? 'action needed' : 'clear', `${user.dept} department`, awaitMe ? 'amber' : 'green')}
         {card('Dept Off Today', deptOn, ovn ? `${ovn} overlap` : 'no overlap', `${user.dept} active absences`, ovn ? 'red' : 'green')}
         {card('Dept Days Used', `${deptUsed}d`, 'YTD', `Approved days in ${user.dept}`, 'neutral')}
@@ -96,7 +93,7 @@ export function Kpis({ user }: { user: User }) {
     const toFile = db.leaves.filter((l) => l.status === 'Approved').length;
     const missing = db.leaves.filter((l) => l.status === 'Approved' && (db.types.find((t) => t.name === l.type)?.docRequired) && !l.doc).length;
     return (
-      <section className="upper">
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
         {card('Active Employees', activeCount, `+${added} this mo`, `${db.departments.length} departments`, 'green')}
         {card('Approved to File', toFile, missing ? `${missing} missing doc` : 'complete', 'Ready for record filing', missing ? 'amber' : 'green')}
         {card('Pending Org-wide', db.leaves.filter((l) => l.status === 'Pending').length, 'in flow', 'Awaiting manager/HR decision', 'neutral')}
@@ -112,10 +109,10 @@ export function Kpis({ user }: { user: User }) {
   const pctOn = activeCount ? Math.round((total / activeCount) * 100) : 0;
 
   return (
-    <section className="upper">
+    <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
       {card('Pending Approvals', pending, pending ? 'needs review' : 'all clear', 'Open requests org-wide', pending ? 'amber' : 'green')}
       {card('On Leave Today', total, `${pctOn}% of staff`, `${activeCount - total} staff available today`, 'green')}
-      {card('Overdue (> 3 days)', stale, stale ? 'follow up' : 'on track', 'Waiting longer than 3 days', stale ? 'red' : 'green')}
+      {card('Overdue (> 3d)', stale, stale ? 'follow up' : 'on track', 'Waiting longer than 3 days', stale ? 'red' : 'green')}
       {card('Active Headcount', activeCount, `${db.departments.length} depts`, 'Registered staff accounts', 'neutral')}
     </section>
   );

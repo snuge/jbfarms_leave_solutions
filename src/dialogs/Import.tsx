@@ -7,9 +7,9 @@ import {
   validateRows, type ImportRow,
 } from '../lib/importXlsx';
 import { Dlg, DlgHead } from '../components/Dlg';
+import { Badge, Button } from '../components/ui';
 import { useUI } from '../state/ui';
 
-// Spreadsheet employee import: pick → review → import. Nothing leaves the device.
 export function ImportDialog({ user }: { user: User }) {
   const { modal, closeModal, toast, showView } = useUI();
   const [rows, setRows] = useState<ImportRow[]>([]);
@@ -20,8 +20,7 @@ export function ImportDialog({ user }: { user: User }) {
   const [newDept, setNewDept] = useState(false);
   const [done, setDone] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
-  const open = modal.name === 'import';
-  if (!open) return null;
+  if (modal.name !== 'import') return null;
 
   const counts = (() => {
     const c = { ok: 0, warn: 0, err: 0 };
@@ -56,33 +55,48 @@ export function ImportDialog({ user }: { user: User }) {
   return (
     <Dlg open onClose={() => { setStep(1); setRows([]); closeModal(); }} wide>
       <DlgHead title="Import employees" onClose={closeModal} />
-      <p className="muted">Excel (.xlsx, .xls) or CSV, max 5 MB / 2,000 rows. Nothing leaves this device.</p>
+      <p className="text-xs text-gray-500 dark:text-zinc-400 m-0 mb-4">Excel (.xlsx, .xls) or CSV, max 5 MB / 2,000 rows. Nothing leaves this device.</p>
+
       {step === 1 ? (
-        <div id="impStep1">
+        <div className="flex flex-col gap-4">
           <div
-            id="impDrop" style={{ marginTop: 12, border: '2px dashed rgba(15,118,110,.4)', borderRadius: 14, padding: 26, textAlign: 'center', cursor: 'pointer' }}
             onClick={() => fileRef.current?.click()}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
               void pick(e.dataTransfer?.files?.[0]);
             }}
+            className="border-2 border-dashed border-emerald-600/35 hover:border-emerald-600 rounded-2xl p-7 text-center cursor-pointer bg-gray-50/70 dark:bg-zinc-900/50 transition-colors"
           >
-            Drop a file here, or <button className="btn primary" type="button" onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}>Choose file</button>
+            <div className="text-xs text-gray-600 dark:text-zinc-300 flex items-center justify-center gap-2 flex-wrap">
+              <span>Drop a spreadsheet here, or</span>
+              <Button variant="primary" size="sm" type="button" onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}>Choose file</Button>
+            </div>
             <input type="file" accept=".xlsx,.xls,.csv" hidden ref={fileRef} onChange={(e) => void pick(e.target.files?.[0])} />
-            <p className="muted" id="impFileName" style={{ margin: '8px 0 0' }}>{fileName}</p>
+            {fileName ? <p className="text-xs font-medium text-[#046a38] dark:text-emerald-400 mt-2 mb-0">{fileName}</p> : null}
           </div>
-          <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
-            <button className="btn ghost" type="button" onClick={() => downloadTemplateXlsx()}>Download template (xlsx)</button>
-            <button className="btn ghost" type="button" onClick={() => downloadTemplateCsv()}>Download template (csv)</button>
+
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" size="sm" type="button" onClick={() => downloadTemplateXlsx()}>Download template (xlsx)</Button>
+            <Button variant="ghost" size="sm" type="button" onClick={() => downloadTemplateCsv()}>Download template (csv)</Button>
           </div>
-          <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}><input type="checkbox" style={{ width: 'auto' }} checked={update} onChange={(e) => setUpdate(e.target.checked)} /> Update existing employees matched by registration number (otherwise duplicates are skipped)</label>
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}><input type="checkbox" style={{ width: 'auto' }} checked={newDept} onChange={(e) => setNewDept(e.target.checked)} /> Create missing departments</label>
+
+          <div className="flex flex-col gap-2 text-xs text-gray-700 dark:text-zinc-300">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" className="w-4 h-4 accent-[#046a38]" checked={update} onChange={(e) => setUpdate(e.target.checked)} />
+              Update existing employees matched by registration number
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" className="w-4 h-4 accent-[#046a38]" checked={newDept} onChange={(e) => setNewDept(e.target.checked)} />
+              Create missing departments automatically
+            </label>
           </div>
-          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
-            <button
-              className="btn primary" type="button" disabled={!rows.length}
+
+          <div className="flex justify-end pt-3 border-t border-gray-100 dark:border-zinc-800">
+            <Button
+              variant="primary"
+              type="button"
+              disabled={!rows.length}
               onClick={() => {
                 setRows(validateRows(getDb(), rows, { update, createDept: newDept }));
                 setErrOnly(false);
@@ -90,31 +104,46 @@ export function ImportDialog({ user }: { user: User }) {
               }}
             >
               Review →
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
+
       {step === 2 ? (
-        <div id="impStep2">
-          <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
-            <span className="chip" id="impCounts">{rows.length} rows: {counts.ok} valid, {counts.warn} warnings, {counts.err} errors</span>
-            <button className="btn ghost" type="button" onClick={() => setErrOnly((v) => !v)}>{errOnly ? 'Show all rows' : 'Show errors only'}</button>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Badge tone="neutral">{rows.length} rows: {counts.ok} valid, {counts.warn} warnings, {counts.err} errors</Badge>
+            <Button variant="ghost" size="sm" type="button" onClick={() => setErrOnly((v) => !v)}>{errOnly ? 'Show all rows' : 'Show errors only'}</Button>
           </div>
-          <div className="tablewrap" style={{ marginTop: 10, maxHeight: '46vh', overflow: 'auto' }}>
-            <table style={{ minWidth: 760 }}>
-              <thead><tr><th>Row</th><th>Name</th><th>Reg No.</th><th>Email</th><th>Dept</th><th>Role</th><th>Status</th><th>Reason</th></tr></thead>
-              <tbody id="impTbody">
+          <div className="max-h-[46vh] overflow-auto rounded-xl border border-gray-200 dark:border-zinc-800">
+            <table className="w-full min-w-[700px] border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900 text-left text-[11px] font-medium text-gray-500">
+                  <th className="py-2 px-2">Row</th><th className="py-2 px-2">Name</th><th className="py-2 px-2">Reg No.</th>
+                  <th className="py-2 px-2">Email</th><th className="py-2 px-2">Dept</th><th className="py-2 px-2">Role</th>
+                  <th className="py-2 px-2">Status</th><th className="py-2 px-2">Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
                 {rows.filter((r) => !errOnly || r.errors.length).map((r, i) => {
                   const st = r.action === 'skip' ? 'Skipped' : r.errors.length ? 'Error' : r.warnings.length ? 'Warning' : 'Valid';
-                  return <tr key={i}><td>{r.line}</td><td>{r.name || ''}</td><td>{r.reg}</td><td>{r.email || ''}</td><td>{r.dept || ''}</td><td>{r.role || ''}</td><td>{st}</td><td>{r.errors.concat(r.warnings).join(' ')}</td></tr>;
+                  return (
+                    <tr key={i}>
+                      <td className="py-2 px-2">{r.line}</td><td className="py-2 px-2">{r.name || ''}</td>
+                      <td className="py-2 px-2">{r.reg}</td><td className="py-2 px-2">{r.email || ''}</td>
+                      <td className="py-2 px-2">{r.dept || ''}</td><td className="py-2 px-2">{r.role || ''}</td>
+                      <td className="py-2 px-2 font-semibold">{st}</td><td className="py-2 px-2 text-gray-500">{r.errors.concat(r.warnings).join(' ')}</td>
+                    </tr>
+                  );
                 })}
               </tbody>
             </table>
           </div>
-          <div className="row" style={{ justifyContent: 'space-between', marginTop: 14 }}>
-            <button className="btn ghost" type="button" onClick={() => setStep(1)}>← Back</button>
-            <button
-              className="btn primary" type="button"
+          <div className="flex justify-between pt-3 border-t border-gray-100 dark:border-zinc-800">
+            <Button variant="ghost" type="button" onClick={() => setStep(1)}>← Back</Button>
+            <Button
+              variant="primary"
+              type="button"
               onClick={() => {
                 const d = getDb();
                 const r = applyImportRows(d, rows, newDept);
@@ -122,21 +151,23 @@ export function ImportDialog({ user }: { user: User }) {
                 notify(user.id, 'Import finished', `${r.created} created, ${r.updated} updated, ${r.skipped} skipped.`, { view: 'employees' }, { id: user.id, name: user.name, title: user.title });
                 saveDb();
                 toast(`Import done: ${r.created} created, ${r.updated} updated, ${r.skipped} skipped.`);
-                setDone(`Done. ${r.created} created, ${r.updated} updated, ${r.skipped} skipped.${r.newDepts.length ? ' New departments: ' + r.newDepts.join(', ') : ''}`);
+                setDone(`${r.created} created, ${r.updated} updated, ${r.skipped} skipped.${r.newDepts.length ? ' New departments: ' + r.newDepts.join(', ') : ''}`);
                 setStep(3);
               }}
             >
               Import
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
+
       {step === 3 ? (
-        <div id="impStep3">
-          <div id="impDone" style={{ marginTop: 12 }}><p><b>Done.</b> {done}</p></div>
-          <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
-            <button
-              className="btn ghost" type="button"
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-gray-800 dark:text-gray-100 m-0"><strong>Done.</strong> {done}</p>
+          <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800">
+            <Button
+              variant="ghost"
+              type="button"
               onClick={() => csvDownload(
                 [['Row', 'Full Name', 'Reg Number', 'Email', 'Job Title', 'Department', 'Role', 'Reason'],
                   ...rows.filter((r) => r.errors.length).map((r) => [String(r.line), r.name ?? '', r.reg, r.email ?? '', r.title ?? '', r.dept ?? '', r.role ?? '', r.errors.join(' | ')])],
@@ -144,8 +175,8 @@ export function ImportDialog({ user }: { user: User }) {
               )}
             >
               Download error report (csv)
-            </button>
-            <button className="btn primary" type="button" onClick={() => { setStep(1); setRows([]); closeModal(); showView('employees'); }}>Done</button>
+            </Button>
+            <Button variant="primary" type="button" onClick={() => { setStep(1); setRows([]); closeModal(); showView('employees'); }}>Done</Button>
           </div>
         </div>
       ) : null}

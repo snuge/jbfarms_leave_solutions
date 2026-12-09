@@ -4,9 +4,9 @@ import { DEFAULT_ANNUAL_TIER, DEFAULT_PASSWORD } from '../lib/config';
 import { hashPassword, normalizeReg, regForId, todayISO } from '../lib/core';
 import { audit, getDb, saveDb, useDb, userById } from '../lib/db';
 import { Dlg, DlgHead } from '../components/Dlg';
+import { Button, INPUT_CLS, SELECT_CLS } from '../components/ui';
 import { useUI } from '../state/ui';
 
-// Add / edit employee. New staff get entitlements for every leave type.
 export function EmpDialog({ user }: { user: User }) {
   const db = useDb();
   const { modal, closeModal, toast } = useUI();
@@ -103,47 +103,46 @@ export function EmpDialog({ user }: { user: User }) {
           closeModal();
         }}
       >
-        <div className="form-grid">
-          <input type="hidden" name="id" value={editing?.id ?? ''} readOnly />
-          <label className="f">Full name<input required name="name" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label className="f">Email<input required type="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="f">Job title<input required name="title" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-          <label className="f">Department
-            <select className="sel" name="dept" value={dept} onChange={(e) => setDept(e.target.value)}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Full name<input required className={INPUT_CLS} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Email<input required type="email" className={INPUT_CLS} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Job title<input required className={INPUT_CLS} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Department
+            <select className={SELECT_CLS + ' w-full py-2.5!'} value={dept} onChange={(e) => setDept(e.target.value)}>
               {db.departments.map((x) => <option key={x}>{x}</option>)}
             </select>
           </label>
-          <label className="f">Role
-            <select className="sel" name="role" value={role} onChange={(e) => setRole(e.target.value as User['role'])}>
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Role
+            <select className={SELECT_CLS + ' w-full py-2.5!'} value={role} onChange={(e) => setRole(e.target.value as User['role'])}>
               <option>EMPLOYEE</option><option>SUPERVISOR</option><option>MANAGER</option><option>HR_MANAGER</option><option>HR_OFFICER</option>
             </select>
           </label>
-          <label className="f">Supervisor
-            <select className="sel" name="supervisorId" value={supervisorId} onChange={(e) => setSupervisorId(e.target.value)}>
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Supervisor
+            <select className={SELECT_CLS + ' w-full py-2.5!'} value={supervisorId} onChange={(e) => setSupervisorId(e.target.value)}>
               <option value="">— None (routes to HR) —</option>
               {db.users.filter((u) => u.active && u.id !== editing?.id).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
           </label>
-          <label className="f">Gender
-            <select className="sel" name="gender" value={gender} onChange={(e) => setGender(e.target.value)}>
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Gender
+            <select className={SELECT_CLS + ' w-full py-2.5!'} value={gender} onChange={(e) => setGender(e.target.value)}>
               <option value="">—</option><option>Female</option><option>Male</option>
             </select>
           </label>
-          <label className="f">Employment status
-            <select className="sel" name="employmentStatus" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Employment status
+            <select className={SELECT_CLS + ' w-full py-2.5!'} value={status} onChange={(e) => setStatus(e.target.value)}>
               <option>Confirmed</option><option>Probation</option><option>Contract</option>
             </select>
           </label>
-          <label className="f">Date joined<input type="date" name="dateJoined" value={joined} onChange={(e) => setJoined(e.target.value)} /></label>
-          <label className="f">Annual tier (days)
-            <select className="sel" name="annualTier" value={tier} onChange={(e) => setTier(e.target.value)}>
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Date joined<input type="date" className={INPUT_CLS} value={joined} onChange={(e) => setJoined(e.target.value)} /></label>
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Annual tier (days)
+            <select className={SELECT_CLS + ' w-full py-2.5!'} value={tier} onChange={(e) => setTier(e.target.value)}>
               <option>10</option><option>15</option><option>20</option>
             </select>
           </label>
         </div>
-        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
-          <button className="btn ghost" type="button" onClick={closeModal}>Cancel</button>
-          <button className="btn primary" type="submit">Save employee</button>
+        <div className="flex justify-end gap-2 mt-5 pt-3 border-t border-gray-100 dark:border-zinc-800">
+          <Button variant="ghost" type="button" onClick={closeModal}>Cancel</Button>
+          <Button variant="primary" type="submit">Save employee</Button>
         </div>
       </form>
     </Dlg>

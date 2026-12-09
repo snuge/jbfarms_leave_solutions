@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/assets/vendor/inter-latin.woff2) format('woff2');
+}
+
+@theme {
+  --font-sans: Inter, system-ui, -apple-system, sans-serif;
+  --color-jb-forest: #046a38;
+  --color-jb-forest-dark: #03532c;
+  --color-jb-lime: #80c324;
+  --color-jb-emerald: #16a34a;
+}
+
+@layer base {
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  body {
+    @apply m-0 font-sans bg-[#f6f7f8] text-gray-900 dark:bg-[#111214] dark:text-gray-100 antialiased;
+  }
+  button {
+    cursor: pointer;
+  }
+  dialog {
+    @apply m-auto border border-gray-200 dark:border-zinc-800 bg-white dark:bg-[#181a1d] text-gray-900 dark:text-gray-100 rounded-2xl p-6 shadow-2xl w-[min(600px,92vw)] max-h-[90dvh] overflow-y-auto;
+  }
+  dialog::backdrop {
+    @apply bg-black/45 backdrop-blur-xs;
+  }
+}
+
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, #046a38, #03532c);
+  transition: opacity 0.25s ease;
+}
+#splash.hide {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Leave letter print styles */
+.letter-paper {
+  background: #fff;
+  color: #111827;
+  padding: 28px 32px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.letter-paper p {
+  margin: 0 0 11px;
+}
+@media print {
+  body > *:not(#letterPrint) {
+    display: none !important;
+  }
+  #letterPrint {
+    display: block !important;
+  }
+  .letter-paper {
+    border: 0;
+    padding: 0;
+  }
+}

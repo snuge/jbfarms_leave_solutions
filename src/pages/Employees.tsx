@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { User } from '../types';
 import { audit, entitlementFor, getDb, saveDb, useDb, userById } from '../lib/db';
 import { Avatar } from '../components/Avatar';
+import { Badge, Button, Card, PageHeader, SELECT_CLS, StatusPill } from '../components/ui';
 import { useUI } from '../state/ui';
 
-// HR employee directory with profile cards (default) and optional table view.
 export function Employees({ user }: { user: User }) {
   const db = useDb();
   const { setModal, toast } = useUI();
@@ -44,98 +44,132 @@ export function Employees({ user }: { user: User }) {
   );
 
   return (
-    <section className="view active" id="view-employees">
-      <div className="page-head">
-        <div>
-          <h2>Employees</h2>
-          <p className="muted" style={{ margin: '2px 0 0' }}>{list.length} of {db.users.length} staff shown</p>
-        </div>
-        <div className="toolbar">
-          <label className="tsearch">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-            <input type="search" placeholder="Search staff..." value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
-          <select className="sel" value={deptF} onChange={(e) => setDeptF(e.target.value)} aria-label="Filter by department">
-            <option value="">All departments</option>
-            {db.departments.map((d) => <option key={d}>{d}</option>)}
-          </select>
-          <div className="view-switch" role="group" aria-label="Layout view">
-            <button type="button" className={mode === 'grid' ? 'on' : ''} onClick={() => setMode('grid')}>Cards</button>
-            <button type="button" className={mode === 'table' ? 'on' : ''} onClick={() => setMode('table')}>List</button>
-          </div>
-          <button className="btn ghost" onClick={() => setModal({ name: 'import' })}>Import</button>
-          <button className="btn primary" onClick={() => setModal({ name: 'emp', id: null })}>+ Add employee</button>
-        </div>
-      </div>
+    <section id="view-employees">
+      <PageHeader
+        title="Employees"
+        subtitle={`${list.length} of ${db.users.length} staff shown`}
+        actions={
+          <>
+            <label className="flex items-center gap-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-[#181a1d] px-3 py-1.5 text-gray-400">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+              <input
+                type="search"
+                placeholder="Search staff..."
+                className="bg-transparent border-0 outline-none text-xs text-gray-900 dark:text-gray-100 w-36"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </label>
+            <select className={SELECT_CLS} value={deptF} onChange={(e) => setDeptF(e.target.value)} aria-label="Filter by department">
+              <option value="">All departments</option>
+              {db.departments.map((d) => <option key={d}>{d}</option>)}
+            </select>
+            <div className="inline-flex rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-100 dark:bg-zinc-900 p-0.5">
+              <button
+                type="button"
+                onClick={() => setMode('grid')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${mode === 'grid' ? 'bg-white dark:bg-[#181a1d] text-gray-900 dark:text-gray-100 shadow-xs' : 'text-gray-500'}`}
+              >
+                Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('table')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${mode === 'table' ? 'bg-white dark:bg-[#181a1d] text-gray-900 dark:text-gray-100 shadow-xs' : 'text-gray-500'}`}
+              >
+                List
+              </button>
+            </div>
+            <Button variant="ghost" onClick={() => setModal({ name: 'import' })}>Import</Button>
+            <Button variant="primary" onClick={() => setModal({ name: 'emp', id: null })}>+ Add employee</Button>
+          </>
+        }
+      />
 
       {mode === 'grid' ? (
-        <div className="bento-grid-3" id="empTbody">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5" id="empTbody">
           {list.map((u) => (
-            <article className="card staff-card" key={u.id}>
-              <div className="dc-head">
-                <div className="who" style={{ cursor: 'pointer' }} onClick={() => setModal({ name: 'staff', id: u.id })}>
+            <Card key={u.id} className="flex flex-col gap-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0 cursor-pointer" onClick={() => setModal({ name: 'staff', id: u.id })}>
                   <Avatar name={u.name} photo={u.photo} size={40} fontSize={13} />
-                  <div>
-                    <strong>{u.name}</strong>
-                    <small>{u.title}</small>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{u.name}</div>
+                    <div className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">{u.title}</div>
                   </div>
                 </div>
-                <span className={'sky-badge ' + (u.active ? 'green' : 'neutral')}>{u.active ? 'Active' : 'Inactive'}</span>
+                <Badge tone={u.active ? 'green' : 'neutral'}>{u.active ? 'Active' : 'Inactive'}</Badge>
               </div>
 
-              <div className="staff-meta">
-                <div><span className="muted">Department</span><strong>{u.dept}</strong></div>
-                <div><span className="muted">Reg No.</span><strong>{u.reg_number || 'EMP-' + String(u.id).padStart(4, '0')}</strong></div>
-                <div><span className="muted">Role</span><strong>{u.role.replace('_', ' ')}</strong></div>
-                <div><span className="muted">Supervisor</span><strong>{userById(u.supervisorId)?.name || '—'}</strong></div>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div><div className="text-[10.5px] text-gray-400">Department</div><div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{u.dept}</div></div>
+                <div><div className="text-[10.5px] text-gray-400">Reg No.</div><div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{u.reg_number || 'EMP-' + String(u.id).padStart(4, '0')}</div></div>
+                <div><div className="text-[10.5px] text-gray-400">Role</div><div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{u.role.replace('_', ' ')}</div></div>
+                <div><div className="text-[10.5px] text-gray-400">Supervisor</div><div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{userById(u.supervisorId)?.name || '—'}</div></div>
               </div>
 
-              <div className="dc-foot">
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800 mt-auto">
                 <select
-                  className="sel"
-                  data-tier={u.id}
-                  title="Annual leave days per year"
+                  className={SELECT_CLS + ' py-1! px-2! text-[11px]!'}
                   value={entitlementFor(u.id, 'Annual Leave')}
                   onChange={(e) => setTier(u.id, +e.target.value)}
                 >
                   {[10, 15, 20].map((d) => <option key={d} value={d}>{d}d annual</option>)}
                 </select>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  <button className="mini" data-empedit={u.id} onClick={() => setModal({ name: 'emp', id: u.id })}>Edit</button>
-                  <button className="mini" data-empact={u.id} onClick={() => toggleActive(u)}>{u.active ? 'Deactivate' : 'Activate'}</button>
+                <div className="flex items-center gap-1">
+                  <Button variant="link" size="sm" onClick={() => setModal({ name: 'emp', id: u.id })}>Edit</Button>
+                  <Button variant="link" size="sm" onClick={() => toggleActive(u)}>{u.active ? 'Deactivate' : 'Activate'}</Button>
                 </div>
               </div>
-            </article>
+            </Card>
           ))}
         </div>
       ) : (
-        <div className="card">
-          <div className="tablewrap">
-            <table style={{ minWidth: 820 }}>
-              <thead><tr><th>Employee</th><th>Department</th><th>Role</th><th>Supervisor</th><th>Annual tier</th><th>Status</th><th /></tr></thead>
-              <tbody id="empTbody">
+        <Card>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-gray-200 dark:border-zinc-800 text-left text-[11px] font-medium text-gray-500">
+                  <th className="py-2.5 px-2">Employee</th>
+                  <th className="py-2.5 px-2">Department</th>
+                  <th className="py-2.5 px-2">Role</th>
+                  <th className="py-2.5 px-2">Supervisor</th>
+                  <th className="py-2.5 px-2">Annual tier</th>
+                  <th className="py-2.5 px-2">Status</th>
+                  <th className="py-2.5 px-2 text-right" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
                 {list.map((u) => (
-                  <tr key={u.id}>
-                    <td><div className="who"><Avatar name={u.name} photo={u.photo} size={32} fontSize={11} /><div><strong>{u.name}</strong><small>{u.reg_number || 'EMP-' + String(u.id).padStart(4, '0')} · {u.email}</small></div></div></td>
-                    <td>{u.dept}</td>
-                    <td>{u.role}</td>
-                    <td>{userById(u.supervisorId)?.name || '—'}</td>
-                    <td>
-                      <select className="sel" data-tier={u.id} value={entitlementFor(u.id, 'Annual Leave')} onChange={(e) => setTier(u.id, +e.target.value)}>
+                  <tr key={u.id} className="hover:bg-gray-50/80 dark:hover:bg-zinc-800/40">
+                    <td className="py-2.5 px-2">
+                      <div className="flex items-center gap-2.5">
+                        <Avatar name={u.name} photo={u.photo} size={32} fontSize={11} />
+                        <div>
+                          <div className="font-semibold text-gray-900 dark:text-gray-100">{u.name}</div>
+                          <div className="text-[11px] text-gray-400">{u.reg_number} · {u.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2 text-gray-700 dark:text-zinc-200">{u.dept}</td>
+                    <td className="py-2.5 px-2 text-gray-600 dark:text-zinc-300">{u.role}</td>
+                    <td className="py-2.5 px-2 text-gray-600 dark:text-zinc-300">{userById(u.supervisorId)?.name || '—'}</td>
+                    <td className="py-2.5 px-2">
+                      <select className={SELECT_CLS + ' py-1!'} value={entitlementFor(u.id, 'Annual Leave')} onChange={(e) => setTier(u.id, +e.target.value)}>
                         {[10, 15, 20].map((d) => <option key={d} value={d}>{d} days</option>)}
                       </select>
                     </td>
-                    <td>{u.active ? <span className="status Approved">Active</span> : <span className="status Cancelled">Inactive</span>}</td>
-                    <td style={{ textAlign: 'right' }}>
-                      <button className="mini" data-empedit={u.id} onClick={() => setModal({ name: 'emp', id: u.id })}>Edit</button>
-                      <button className="mini" data-empact={u.id} onClick={() => toggleActive(u)}>{u.active ? 'Deactivate' : 'Activate'}</button>
+                    <td className="py-2.5 px-2"><StatusPill status={u.active ? 'Approved' : 'Cancelled'} label={u.active ? 'Active' : 'Inactive'} /></td>
+                    <td className="py-2.5 px-2 text-right whitespace-nowrap">
+                      <Button variant="link" size="sm" onClick={() => setModal({ name: 'emp', id: u.id })}>Edit</Button>
+                      <Button variant="link" size="sm" onClick={() => toggleActive(u)}>{u.active ? 'Deactivate' : 'Activate'}</Button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
     </section>
   );

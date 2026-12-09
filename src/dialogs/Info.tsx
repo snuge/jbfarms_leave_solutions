@@ -4,6 +4,7 @@ import { ensureChain, resolveStep, stageApprover, useDb, userById, workingDays }
 import { awaitingLabel } from '../lib/workflow';
 import { Avatar } from '../components/Avatar';
 import { Dlg, DlgHead } from '../components/Dlg';
+import { Badge, Button, StatusPill } from '../components/ui';
 import { useUI } from '../state/ui';
 
 export function canViewDoc(l: Leave, u: User | null): boolean {
@@ -20,11 +21,15 @@ export function canViewDoc(l: Leave, u: User | null): boolean {
 
 function TrailTimeline({ l }: { l: Leave }) {
   return (
-    <div className="timeline">
+    <div className="mt-4 pl-4 border-l-2 border-gray-200 dark:border-zinc-700 flex flex-col gap-3 text-xs">
       {(l.trail || []).map((t, i) => (
-        <div key={i}><b>{stepLabel(t.step)}</b> — {t.action} by {t.name}{t.at ? ` • ${fmt(t.at)}` : ''}{t.comment ? ` • ${t.comment}` : ''}</div>
+        <div key={i} className="relative">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 absolute -left-[21px] top-1" />
+          <strong className="text-gray-900 dark:text-gray-100">{stepLabel(t.step)}</strong>
+          <span className="text-gray-600 dark:text-zinc-300"> — {t.action} by {t.name}{t.at ? ` · ${fmt(t.at)}` : ''}{t.comment ? ` · ${t.comment}` : ''}</span>
+        </div>
       ))}
-      {!(l.trail || []).length ? <div>Submitted, awaiting first approver.</div> : null}
+      {!(l.trail || []).length ? <div className="text-gray-500">Submitted, awaiting first approver.</div> : null}
     </div>
   );
 }
@@ -43,37 +48,43 @@ export function DetailDialog({ user }: { user: User }) {
   return (
     <Dlg open onClose={closeModal}>
       <DlgHead title="Application detail" onClose={closeModal} />
-      <div id="detailBody">
-        <div style={{ display: 'grid', gap: 14, marginTop: 14, lineHeight: 1.6 }}>
-          <span>
-            <b>{u?.name || ''}</b> •{' '}
-            <button className="mini" style={{ cursor: 'pointer', fontWeight: 700 }} onClick={() => { closeModal(); setModal({ name: 'newLeave', type: l.type }); }}>
-              {l.type}
-            </button>{' '}
-            • <span className={'status ' + l.status}>{l.status}</span>
-          </span>
-          <span className="muted">{period(l)} • {workingDays(l.start, l.end, u?.dept)} working day(s) • Submitted {fmt(l.submit)}</span>
-          <span>Reason: {l.reason}</span>
-          {l.doc && canViewDoc(l, user) ? (
-            <span>Document: <button className="mini" style={{ cursor: 'pointer' }} onClick={() => setModal({ name: 'doc', id: l.id })}>{l.doc}</button></span>
-          ) : null}
-          {l.comment ? <span>Decision comment: {l.comment}</span> : null}
-          {decider ? <span className="muted">Decided by {decider.name} on {l.decidedAt ? fmt(l.decidedAt) : ''}</span> : null}
+      <div className="flex flex-col gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="text-sm text-gray-900 dark:text-gray-100">{u?.name || ''}</strong>
+          <Button variant="link" size="sm" onClick={() => { closeModal(); setModal({ name: 'newLeave', type: l.type }); }}>{l.type}</Button>
+          <StatusPill status={l.status} />
         </div>
-        <div className="timeline">
-          <div><b>Submitted</b> — {fmt(l.submit)} by {u?.name || ''}</div>
-          <div><b>Routed to</b> — {(stageApprover(l) || {}).name || whoLabel(stageApprover(l)) || '—'}</div>
-          <div><b>{l.status === 'Pending' ? awaitingLabel(l) : l.status}</b>{l.decidedAt ? ' — ' + fmt(l.decidedAt) : ''}{l.comment ? ' • ' + l.comment : ''}</div>
-          <div><b>Progress</b> — {(l.trail || []).map((t) => stepLabel(t.step) + ': ' + t.action + ' by ' + t.name).join(' → ') || 'Submitted, awaiting first approver'}</div>
+        <div className="text-gray-500 dark:text-zinc-400">
+          {period(l)} · {workingDays(l.start, l.end, u?.dept)} working day(s) · Submitted {fmt(l.submit)}
         </div>
-        {(user.role === 'HR_MANAGER' || user.isGM) && l.status === 'Pending' ? (
-          <div style={{ marginTop: 14, display: 'flex', gap: 8 }}>
-            <button className="btn ghost" id="overrideBtn" onClick={() => setModal({ name: 'decide', id: l.id, action: l.status === 'Approved' ? 'Rejected' : 'Approved', override: true })}>HR override decision</button>
+        <div className="rounded-xl bg-gray-50 dark:bg-zinc-900 p-3 text-gray-700 dark:text-zinc-200 leading-relaxed">
+          <strong className="block text-[11px] text-gray-400 mb-1">Reason</strong>
+          {l.reason}
+        </div>
+        {l.doc && canViewDoc(l, user) ? (
+          <div className="flex items-center gap-2">
+            <span className="text-gray-500">Document:</span>
+            <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'doc', id: l.id })}>📎 {l.doc}</Button>
           </div>
         ) : null}
-        {l.status === 'Approved' ? (
-          <button className="btn primary" style={{ marginTop: 12, cursor: 'pointer' }} onClick={() => setModal({ name: 'letter', id: l.id })}>Leave letter</button>
-        ) : null}
+        {l.comment ? <div className="text-gray-700 dark:text-zinc-200"><strong>Decision comment:</strong> {l.comment}</div> : null}
+        {decider ? <div className="text-gray-400">Decided by {decider.name} on {l.decidedAt ? fmt(l.decidedAt) : ''}</div> : null}
+
+        <div className="pl-4 border-l-2 border-gray-200 dark:border-zinc-700 flex flex-col gap-2 text-xs">
+          <div><strong>Submitted</strong> — {fmt(l.submit)} by {u?.name || ''}</div>
+          <div><strong>Routed to</strong> — {(stageApprover(l) || {}).name || whoLabel(stageApprover(l)) || '—'}</div>
+          <div><strong>{l.status === 'Pending' ? awaitingLabel(l) : l.status}</strong>{l.decidedAt ? ' — ' + fmt(l.decidedAt) : ''}</div>
+          <div><strong>Trail</strong> — {(l.trail || []).map((t) => `${stepLabel(t.step)}: ${t.action} by ${t.name}`).join(' → ') || 'Awaiting first approver'}</div>
+        </div>
+
+        <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800">
+          {(user.role === 'HR_MANAGER' || user.isGM) && l.status === 'Pending' ? (
+            <Button variant="ghost" onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: true })}>HR override</Button>
+          ) : null}
+          {l.status === 'Approved' ? (
+            <Button variant="primary" onClick={() => setModal({ name: 'letter', id: l.id })}>Leave letter</Button>
+          ) : null}
+        </div>
       </div>
     </Dlg>
   );
@@ -92,14 +103,23 @@ export function StaffDialog({ user }: { user: User }) {
   return (
     <Dlg open onClose={closeModal}>
       <DlgHead title="Staff info" onClose={closeModal} />
-      <div id="staffBody" style={{ display: 'grid', gap: 12, marginTop: 14, lineHeight: 1.6 }}>
-        <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+      <div className="flex flex-col gap-4 text-xs">
+        <div className="flex items-center gap-3.5">
           <Avatar name={u.name} photo={u.photo} size={56} fontSize={18} />
-          <div><strong>{u.name}</strong><br /><span className="muted">{u.title || ''} • {u.dept || ''} • {u.reg_number || u.staffId || 'EMP-' + String(u.id).padStart(4, '0')}</span></div>
+          <div>
+            <div className="text-base font-semibold text-gray-900 dark:text-gray-100">{u.name}</div>
+            <div className="text-gray-500 dark:text-zinc-400">{u.title} · {u.dept} · {u.reg_number || u.staffId}</div>
+            <div className="text-gray-400 mt-0.5">{u.email}</div>
+          </div>
         </div>
-        <span className="muted">{u.email || ''}</span>
-        <span>Role: <span className="chip">{u.role}</span> <span className="muted">Supervisor: {sup ? sup.name : '—'} • Head of department: {mgr ? mgr.name : '—'}</span></span>
-        <span className="muted">Status: {u.employmentStatus || '—'} • Joined: {u.dateJoined ? fmt(u.dateJoined) : '—'}{yrs == null ? '' : ` (${Math.floor(yrs)} yrs)`} • Annual tier: {u.annualTier || 10} days</span>
+        <div className="grid grid-cols-2 gap-3 rounded-xl bg-gray-50 dark:bg-zinc-900 p-3.5">
+          <div><div className="text-[11px] text-gray-400">Role</div><div className="mt-1"><Badge tone="green">{u.role}</Badge></div></div>
+          <div><div className="text-[11px] text-gray-400">Annual Tier</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-1">{u.annualTier || 10} days</div></div>
+          <div><div className="text-[11px] text-gray-400">Supervisor</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5">{sup ? sup.name : '—'}</div></div>
+          <div><div className="text-[11px] text-gray-400">Head of Dept</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5">{mgr ? mgr.name : '—'}</div></div>
+          <div><div className="text-[11px] text-gray-400">Status</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5">{u.employmentStatus || '—'}</div></div>
+          <div><div className="text-[11px] text-gray-400">Date Joined</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5">{u.dateJoined ? fmt(u.dateJoined) : '—'}{yrs == null ? '' : ` (${Math.floor(yrs)}y)`}</div></div>
+        </div>
       </div>
     </Dlg>
   );
@@ -142,32 +162,47 @@ export function ProgressDialog() {
     })()
     : l.status === 'Approved' ? 'Fully approved' : l.status === 'Rejected' ? 'Rejected' : '—';
   const rej = l.trail.slice().reverse().find((t) => t.action === 'Rejected');
+
   return (
     <Dlg open onClose={closeModal}>
       <DlgHead title="Approval progress" onClose={closeModal} />
-      <div id="progressBody">
-        <p className="muted">{u?.name || ''} • {l.type} • {period(l)}</p>
+      <div className="flex flex-col gap-3 text-xs">
+        <div className="text-gray-500">{u?.name || ''} · {l.type} · {period(l)}</div>
         {l.status === 'Approved' ? (
-          <div className="approved-banner" style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '12px 0', padding: '12px 14px', borderRadius: 12, background: 'linear-gradient(135deg,#e6f6ec,#d4f0dc)', border: '1px solid #b5e2c4', color: '#0b4d36' }}>
-            <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true" style={{ flex: '0 0 34px' }}>
-              <circle cx="18" cy="18" r="16" fill="#159a7d" />
+          <div className="flex items-center gap-3 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200">
+            <svg width="32" height="32" viewBox="0 0 36 36" fill="none" className="shrink-0">
+              <circle cx="18" cy="18" r="16" fill="#16a34a" />
               <path d="M11.5 18.5L16 23L25 13.5" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <div>
-              <strong style={{ display: 'block', fontSize: 13.5 }}>Leave Approved</strong>
-              <span className="muted" style={{ color: '#14532d' }}>All approval stages are complete.</span>
+              <strong className="block text-sm">Leave Approved</strong>
+              <span className="text-xs opacity-80">All approval stages are complete.</span>
             </div>
           </div>
         ) : null}
-        <div className="balbar" style={{ margin: '12px 0' }}><i style={{ width: pct + '%' }} /></div>
-        <p style={{ fontSize: 13, margin: '0 0 12px' }}><b>Currently with:</b> {holder}</p>
-        <div className="ptrack">
+        <div className="h-2 rounded-full bg-gray-100 dark:bg-zinc-800 overflow-hidden">
+          <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
+        </div>
+        <div><strong>Currently with:</strong> {holder}</div>
+        <div className="flex flex-col gap-2 mt-1">
           {steps.map((s, i) => {
             const st = stateAt(i);
-            return <div key={i} className={'pstep ' + st}><span className="pdot">{st === 'done' ? '✓' : i + 1}</span><span>{s}</span></div>;
+            const dotCls =
+              st === 'done' ? 'bg-emerald-600 text-white'
+                : st === 'current' ? 'bg-amber-500 text-white ring-4 ring-amber-500/20'
+                  : st === 'rejected' ? 'bg-red-600 text-white'
+                    : 'bg-gray-100 dark:bg-zinc-800 text-gray-400';
+            return (
+              <div key={i} className="flex items-center gap-2.5">
+                <span className={`w-6 h-6 rounded-full grid place-items-center text-[11px] font-bold shrink-0 ${dotCls}`}>
+                  {st === 'done' ? '✓' : i + 1}
+                </span>
+                <span className={st === 'current' ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-zinc-400'}>{s}</span>
+              </div>
+            );
           })}
         </div>
-        {rej ? <p style={{ fontSize: 12.5, marginTop: 12 }}><b>Rejected by {rej.name}</b>{rej.comment ? ' — ' + rej.comment : ''}</p> : null}
+        {rej ? <p className="text-red-600 m-0"><strong>Rejected by {rej.name}</strong>{rej.comment ? ` — ${rej.comment}` : ''}</p> : null}
         <TrailTimeline l={l} />
       </div>
     </Dlg>

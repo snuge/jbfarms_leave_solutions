@@ -1,20 +1,23 @@
 import { csvDownload, period, statusLabel } from '../lib/core';
 import { useDb, userById, workingDays } from '../lib/db';
+import { Avatar } from '../components/Avatar';
 import { useHighlight } from '../components/highlight';
+import { Button, Card, PageHeader, StatusPill } from '../components/ui';
 import { useUI } from '../state/ui';
 
-// Organisation-wide application register with CSV export.
 export function AllApps() {
   const db = useDb();
   const { setModal } = useUI();
   useHighlight('allapps');
+
   return (
-    <section className="view active" id="view-allapps">
-      <div className="card" style={{ padding: '18px 14px' }}>
-        <div className="row" style={{ padding: '0 6px 10px', flexWrap: 'wrap' }}>
-          <h2 style={{ fontSize: 15 }}>All applications (organisation)</h2>
-          <button
-            className="btn ghost"
+    <section id="view-allapps">
+      <PageHeader
+        title="All applications"
+        subtitle={`${db.leaves.length} organisation-wide leave records`}
+        actions={
+          <Button
+            variant="ghost"
             onClick={() => csvDownload(
               [['Employee', 'Email', 'Department', 'Type', 'Start', 'End', 'WorkingDays', 'Status', 'Reason', 'Comment'],
                 ...db.leaves.map((l) => {
@@ -25,35 +28,53 @@ export function AllApps() {
             )}
           >
             Export CSV
-          </button>
+          </Button>
+        }
+      />
+
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[740px] border-collapse text-xs tabular-nums">
+            <thead>
+              <tr className="border-b border-gray-200 dark:border-zinc-800 text-left text-[11px] font-medium text-gray-500">
+                <th className="py-2.5 px-2">Employee</th>
+                <th className="py-2.5 px-2">Department</th>
+                <th className="py-2.5 px-2">Type</th>
+                <th className="py-2.5 px-2">Period</th>
+                <th className="py-2.5 px-2">Days</th>
+                <th className="py-2.5 px-2">Status</th>
+                <th className="py-2.5 px-2 text-right" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
+              {db.leaves.map((l) => {
+                const u = userById(l.userId);
+                return (
+                  <tr key={l.id} className="hover:bg-gray-50/80 dark:hover:bg-zinc-800/40">
+                    <td className="py-2.5 px-2">
+                      <div className="flex items-center gap-2.5">
+                        <Avatar name={u?.name || '?'} photo={u?.photo} size={28} fontSize={10} />
+                        <span className="font-semibold text-gray-900 dark:text-gray-100">{u?.name || ''}</span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2 text-gray-600 dark:text-zinc-300">{u?.dept || ''}</td>
+                    <td className="py-2.5 px-2 text-gray-700 dark:text-zinc-200">{l.type}</td>
+                    <td className="py-2.5 px-2 text-gray-600 dark:text-zinc-300">{period(l)}</td>
+                    <td className="py-2.5 px-2 text-gray-600 dark:text-zinc-300">{workingDays(l.start, l.end, u?.dept)}d</td>
+                    <td className="py-2.5 px-2"><StatusPill status={l.status} label={statusLabel(l.status)} /></td>
+                    <td className="py-2.5 px-2 text-right whitespace-nowrap">
+                      <Button variant="link" size="sm" onClick={() => setModal({ name: 'detail', id: l.id })}>View</Button>
+                      {l.status === 'Approved' ? (
+                        <Button variant="link" size="sm" onClick={() => setModal({ name: 'letter', id: l.id })}>Letter</Button>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-        <div id="allAppsMount">
-          <div className="tablewrap">
-            <table>
-              <thead><tr><th>Employee</th><th>Dept</th><th>Type</th><th>Period</th><th>Days</th><th>Status</th><th /></tr></thead>
-              <tbody>
-                {db.leaves.map((l) => {
-                  const u = userById(l.userId);
-                  return (
-                    <tr key={l.id} data-detail={l.id}>
-                      <td>{u?.name || ''}</td>
-                      <td>{u?.dept || ''}</td>
-                      <td>{l.type}</td>
-                      <td>{period(l)}</td>
-                      <td>{workingDays(l.start, l.end, userById(l.userId)?.dept)}</td>
-                      <td><span className={'status ' + l.status}>{statusLabel(l.status)}</span></td>
-                      <td style={{ whiteSpace: 'nowrap' }}>
-                        <button className="mini" data-detail={l.id} onClick={() => setModal({ name: 'detail', id: l.id })}>View</button>
-                        {l.status === 'Approved' ? <button className="mini" data-letter={l.id} onClick={() => setModal({ name: 'letter', id: l.id })}>Letter</button> : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      </Card>
     </section>
   );
 }

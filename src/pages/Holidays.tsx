@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { User } from '../types';
 import { todayISO } from '../lib/core';
 import { audit, getDb, saveDb, useDb } from '../lib/db';
+import { Badge, Button, Card, INPUT_CLS, PageHeader } from '../components/ui';
 import { useUI } from '../state/ui';
 
-// Public holidays presented as calendar-badge cards.
 export function Holidays({ user }: { user: User }) {
   const db = useDb();
   const { toast } = useUI();
@@ -14,33 +14,33 @@ export function Holidays({ user }: { user: User }) {
   const today = todayISO();
 
   return (
-    <section className="view active" id="view-holidays">
-      <div className="page-head">
-        <div>
-          <h2>Public holidays</h2>
-          <p className="muted" style={{ margin: '2px 0 0' }}>Excluded automatically from working-day calculations</p>
-        </div>
-        <form
-          id="holForm"
-          className="inline-add"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const d = getDb();
-            d.holidays.push({ date, name });
-            audit(user, `Added holiday ${name} (${date})`);
-            saveDb();
-            setDate('');
-            setName('');
-            toast('Holiday added');
-          }}
-        >
-          <input required type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <input required name="name" placeholder="Holiday name..." value={name} onChange={(e) => setName(e.target.value)} />
-          <button className="btn primary">+ Add</button>
-        </form>
-      </div>
+    <section id="view-holidays">
+      <PageHeader
+        title="Public holidays"
+        subtitle="Excluded automatically from working-day calculations"
+        actions={
+          <form
+            id="holForm"
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const d = getDb();
+              d.holidays.push({ date, name });
+              audit(user, `Added holiday ${name} (${date})`);
+              saveDb();
+              setDate('');
+              setName('');
+              toast('Holiday added');
+            }}
+          >
+            <input required type="date" name="date" className={INPUT_CLS + ' w-36! py-1.5! text-xs!'} value={date} onChange={(e) => setDate(e.target.value)} />
+            <input required name="name" placeholder="Holiday name..." className={INPUT_CLS + ' w-44! py-1.5! text-xs!'} value={name} onChange={(e) => setName(e.target.value)} />
+            <Button type="submit" variant="primary">+ Add</Button>
+          </form>
+        }
+      />
 
-      <div className="bento-grid-3" id="holList">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5" id="holList">
         {rows.map((h) => {
           const dt = new Date(h.date + 'T00:00');
           const mon = dt.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
@@ -48,34 +48,31 @@ export function Holidays({ user }: { user: User }) {
           const weekday = dt.toLocaleDateString('en-GB', { weekday: 'long' });
           const isPast = h.date < today;
           return (
-            <div className="card hol-card" key={h.date}>
-              <div className="hol-badge">
-                <span>{mon}</span>
-                <strong>{day}</strong>
+            <Card key={h.date} className="flex items-center gap-3.5 p-4!">
+              <div className="w-13 h-14 rounded-xl shrink-0 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/25 text-[#046a38] dark:text-emerald-400 flex flex-col items-center justify-center">
+                <span className="text-[10px] font-bold tracking-wider">{mon}</span>
+                <strong className="text-xl leading-tight font-bold tabular-nums">{day}</strong>
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ display: 'block', fontSize: 13.5, color: 'var(--ink)' }}>{h.name}</strong>
-                <span className="muted">{weekday} · {dt.getFullYear()}</span>
-                <div style={{ marginTop: 6 }}>
-                  <span className={'sky-badge ' + (isPast ? 'neutral' : 'green')}>
-                    {isPast ? 'Observed' : 'Upcoming'}
-                  </span>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{h.name}</div>
+                <div className="text-[11px] text-gray-500 dark:text-zinc-400">{weekday} · {dt.getFullYear()}</div>
+                <div className="mt-1.5">
+                  <Badge tone={isPast ? 'neutral' : 'green'}>{isPast ? 'Observed' : 'Upcoming'}</Badge>
                 </div>
               </div>
               <button
-                className="xbtn"
                 title="Remove holiday"
-                data-holdel={h.date}
                 onClick={() => {
                   const d = getDb();
                   d.holidays = d.holidays.filter((x) => x.date !== h.date);
                   audit(user, `Removed holiday ${h.name} (${h.date})`);
                   saveDb();
                 }}
+                className="w-7 h-7 rounded-lg grid place-items-center text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 text-xs shrink-0"
               >
                 ✕
               </button>
-            </div>
+            </Card>
           );
         })}
       </div>

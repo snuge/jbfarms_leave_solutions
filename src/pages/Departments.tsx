@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { User } from '../types';
 import { audit, getDb, onLeaveToday, saveDb, useDb, userById } from '../lib/db';
+import { Badge, Button, Card, INPUT_CLS, PageHeader } from '../components/ui';
 import { useUI } from '../state/ui';
 
-// Department management as rich bento cards with headcount, lead, and active leaves.
 export function Departments({ user }: { user: User }) {
   const db = useDb();
   const { toast } = useUI();
@@ -11,60 +11,60 @@ export function Departments({ user }: { user: User }) {
   const onToday = onLeaveToday();
 
   return (
-    <section className="view active" id="view-departments">
-      <div className="page-head">
-        <div>
-          <h2>Departments</h2>
-          <p className="muted" style={{ margin: '2px 0 0' }}>{db.departments.length} active departments across JB Farms</p>
-        </div>
-        <form
-          id="deptForm"
-          className="inline-add"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const n = name.trim();
-            if (n && !getDb().departments.includes(n)) {
-              const d = getDb();
-              d.departments.push(n);
-              audit(user, `Added department ${n}`);
-              saveDb();
-              setName('');
-              toast('Department added');
-            }
-          }}
-        >
-          <input required name="name" placeholder="New department name..." value={name} onChange={(e) => setName(e.target.value)} />
-          <button className="btn primary">+ Add</button>
-        </form>
-      </div>
+    <section id="view-departments">
+      <PageHeader
+        title="Departments"
+        subtitle={`${db.departments.length} active departments across JB Farms`}
+        actions={
+          <form
+            id="deptForm"
+            className="flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = name.trim();
+              if (n && !getDb().departments.includes(n)) {
+                const d = getDb();
+                d.departments.push(n);
+                audit(user, `Added department ${n}`);
+                saveDb();
+                setName('');
+                toast('Department added');
+              }
+            }}
+          >
+            <input required name="name" placeholder="New department name..." className={INPUT_CLS + ' w-52! py-1.5! text-xs!'} value={name} onChange={(e) => setName(e.target.value)} />
+            <Button type="submit" variant="primary">+ Add</Button>
+          </form>
+        }
+      />
 
-      <div className="bento-grid-3" id="deptList">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5" id="deptList">
         {db.departments.map((d) => {
           const staff = db.users.filter((u) => u.dept === d && u.active);
           const mgr = staff.find((u) => u.role === 'MANAGER' && !u.isGM) ?? staff.find((u) => u.role === 'HR_MANAGER');
           const offCount = onToday.filter((l) => userById(l.userId)?.dept === d).length;
           return (
-            <div className="card dept-card" key={d}>
-              <div className="row" style={{ marginBottom: 12 }}>
-                <strong style={{ fontSize: 15, color: 'var(--ink)' }}>{d}</strong>
-                <span className="sky-badge green">{staff.length} staff</span>
+            <Card key={d} className="flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-sm font-semibold text-gray-900 dark:text-gray-100">{d}</strong>
+                <Badge tone="green">{staff.length} staff</Badge>
               </div>
-              <div className="dept-meta">
+              <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="muted">Department Lead</span>
-                  <strong>{mgr ? mgr.name : 'Unassigned'}</strong>
+                  <div className="text-[10.5px] text-gray-400">Department Lead</div>
+                  <div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{mgr ? mgr.name : 'Unassigned'}</div>
                 </div>
                 <div>
-                  <span className="muted">On Leave Today</span>
-                  <strong>{offCount}</strong>
+                  <div className="text-[10.5px] text-gray-400">On Leave Today</div>
+                  <div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5 tabular-nums">{offCount}</div>
                 </div>
               </div>
-              <div className="row" style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
-                <span className="muted" style={{ fontSize: 11.5 }}>{d === 'Security' ? 'Mon–Sat schedule' : 'Mon–Fri schedule'}</span>
-                <button
-                  className="mini"
-                  data-deptdel={d}
-                  style={{ color: staff.length ? 'var(--mut2)' : 'var(--red)' }}
+              <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-zinc-800 mt-auto">
+                <span className="text-[11px] text-gray-400">{d === 'Security' ? 'Mon–Sat schedule' : 'Mon–Fri schedule'}</span>
+                <Button
+                  variant="link"
+                  size="sm"
+                  className={staff.length ? 'text-gray-400!' : 'text-red-600!'}
                   onClick={() => {
                     const dd = getDb();
                     if (dd.users.some((u) => u.dept === d)) {
@@ -77,9 +77,9 @@ export function Departments({ user }: { user: User }) {
                   }}
                 >
                   Remove
-                </button>
+                </Button>
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>

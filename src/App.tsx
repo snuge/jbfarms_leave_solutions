@@ -41,7 +41,7 @@ function Root() {
     try {
       const saved = localStorage.getItem('jbfarms-sidebar-collapsed');
       if (saved !== null) return saved === '1';
-      return window.innerWidth < 1100;
+      return false;
     } catch {
       return false;
     }
@@ -72,17 +72,22 @@ function Root() {
   if (!user) return <Login />;
 
   return (
-    <div id="appShell" className={'app' + (sidebarCollapsed ? ' rail-collapsed' : '') + (mobileNavOpen ? ' mobile-nav-open' : '')}>
-      {mobileNavOpen ? <div className="nav-backdrop" onClick={() => setMobileNavOpen(false)} /> : null}
+    <div id="appShell" className="flex w-full h-dvh overflow-hidden bg-[#f6f7f8] dark:bg-[#111214]">
+      {mobileNavOpen ? (
+        <div
+          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      ) : null}
       <Sidebar
         user={user}
         collapsed={sidebarCollapsed}
+        mobileOpen={mobileNavOpen}
         onToggle={toggleSidebar}
         onNavigate={() => setMobileNavOpen(false)}
       />
-      <main>
+      <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden px-5 lg:px-8 pb-12">
         <Topbar user={user} onOpenMobileNav={() => setMobileNavOpen(true)} />
-        <div id="saveWarn" className="warn" style={{ display: 'none' }}>Saving failed in this browser. Your latest change may not persist after reload.</div>
         <Greeting user={user} />
         {view === 'dashboard' ? <Dashboard user={user} /> : null}
         {view === 'apply' ? <Apply user={user} /> : null}

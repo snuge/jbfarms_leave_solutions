@@ -4,9 +4,9 @@ import { canDecide, useDb, userById, workingDays } from '../lib/db';
 import { awaitingLabel } from '../lib/workflow';
 import { Avatar } from '../components/Avatar';
 import { useHighlight } from '../components/highlight';
+import { Badge, Button, Card, PageHeader } from '../components/ui';
 import { useUI } from '../state/ui';
 
-// Pending approvals queue presented as scannable decision cards.
 export function Approvals({ user }: { user: User }) {
   const db = useDb();
   const { setModal } = useUI();
@@ -16,83 +16,73 @@ export function Approvals({ user }: { user: User }) {
     .sort((a, b) => a.submit.localeCompare(b.submit));
 
   return (
-    <section className="view active" id="view-approvals">
-      <div className="page-head">
-        <div>
-          <h2>Pending approvals</h2>
-          <p className="muted" style={{ margin: '2px 0 0' }}>
-            {rows.length} request{rows.length === 1 ? '' : 's'} waiting for your decision
-          </p>
-        </div>
-      </div>
+    <section id="view-approvals">
+      <PageHeader
+        title="Pending approvals"
+        subtitle={`${rows.length} request${rows.length === 1 ? '' : 's'} waiting for your decision`}
+      />
 
       {!rows.length ? (
-        <div className="card empty-panel">
-          <strong>All caught up</strong>
-          <p className="muted" style={{ margin: '6px 0 0' }}>There are no pending leave requests waiting for your review.</p>
-        </div>
+        <Card className="py-12 text-center">
+          <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">All caught up</div>
+          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1 mb-0">There are no pending leave requests waiting for your review.</p>
+        </Card>
       ) : (
-        <div className="decision-grid" id="apprTbody">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" id="apprTbody">
           {rows.map((l) => {
             const u = userById(l.userId);
             const wd = workingDays(l.start, l.end, u?.dept);
             return (
-              <article className="card decision-card" key={l.id} data-detail={l.id}>
-                <div className="dc-head">
-                  <div className="who">
+              <Card key={l.id} className="flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <Avatar name={u?.name || '?'} photo={u?.photo} size={38} fontSize={12} />
-                    <div>
-                      <strong>{u?.name || ''}</strong>
-                      <small>{u?.title || ''} · {u?.dept || ''}</small>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{u?.name || ''}</div>
+                      <div className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">{u?.title || ''} · {u?.dept || ''}</div>
                     </div>
                   </div>
-                  <span className="sky-badge amber">{awaitingLabel(l)}</span>
+                  <Badge tone="amber">{awaitingLabel(l)}</Badge>
                 </div>
 
-                <div className="dc-meta">
+                <div className="grid grid-cols-3 gap-2 rounded-xl bg-gray-50 dark:bg-zinc-900 p-3">
                   <div>
-                    <span className="muted">Leave type</span>
-                    <strong>{l.type}</strong>
+                    <div className="text-[10.5px] text-gray-400">Leave type</div>
+                    <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mt-0.5 truncate">{l.type}</div>
                   </div>
                   <div>
-                    <span className="muted">Period</span>
-                    <strong>{period(l)} ({wd}d)</strong>
+                    <div className="text-[10.5px] text-gray-400">Period</div>
+                    <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mt-0.5 truncate">{period(l)} ({wd}d)</div>
                   </div>
                   <div>
-                    <span className="muted">Submitted</span>
-                    <strong>{fmt(l.submit)}</strong>
+                    <div className="text-[10.5px] text-gray-400">Submitted</div>
+                    <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mt-0.5 truncate">{fmt(l.submit)}</div>
                   </div>
                 </div>
 
-                <p className="dc-reason">{l.reason || 'No reason provided.'}</p>
+                <p className="text-xs text-gray-600 dark:text-zinc-300 bg-gray-50 dark:bg-zinc-900/70 rounded-xl px-3 py-2.5 m-0 leading-relaxed">
+                  {l.reason || 'No reason provided.'}
+                </p>
 
-                <div className="dc-foot">
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800 mt-auto">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     {l.doc ? (
-                      <button type="button" className="doc-pill" onClick={() => setModal({ name: 'doc', id: l.id })}>
+                      <button
+                        type="button"
+                        onClick={() => setModal({ name: 'doc', id: l.id })}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-gray-700 dark:text-zinc-200 hover:border-[#046a38]"
+                      >
                         📎 {l.doc}
                       </button>
                     ) : null}
-                    <button className="mini" data-detail={l.id} onClick={() => setModal({ name: 'detail', id: l.id })}>Details</button>
+                    <Button variant="link" size="sm" onClick={() => setModal({ name: 'detail', id: l.id })}>Details</Button>
                   </div>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <button
-                      className="btn ghost"
-                      data-reject={l.id}
-                      onClick={() => setModal({ name: 'decide', id: l.id, action: 'Rejected', override: false })}
-                    >
-                      Reject
-                    </button>
-                    <button
-                      className="btn primary"
-                      data-approve={l.id}
-                      onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: false })}
-                    >
-                      Approve
-                    </button>
+                  <div className="flex items-center gap-1.5">
+                    <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'decide', id: l.id, action: 'Rejected', override: false })}>Reject</Button>
+                    <Button variant="primary" size="sm" onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: false })}>Approve</Button>
                   </div>
                 </div>
-              </article>
+              </Card>
             );
           })}
         </div>

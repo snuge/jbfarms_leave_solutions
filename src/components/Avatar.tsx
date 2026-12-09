@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { initials } from '../lib/core';
 
 interface AvatarProps {
@@ -8,23 +7,17 @@ interface AvatarProps {
   fontSize?: number;
   className?: string;
   id?: string;
-  style?: CSSProperties;
 }
 
-export function Avatar({ name = '?', photo, size, fontSize, className = 'avatar', id, style }: AvatarProps) {
-  const s: CSSProperties = {
-    ...(size ? { width: size, height: size, flex: `0 0 ${size}px` } : {}),
-    ...(fontSize ? { fontSize } : {}),
-    ...style,
-  };
+export function Avatar({ name = '?', photo, size = 34, fontSize = 11.5, className = '', id }: AvatarProps) {
   return (
-    <div className={className} id={id} style={s}>
+    <div
+      id={id}
+      style={{ width: size, height: size, fontSize }}
+      className={`rounded-full shrink-0 overflow-hidden grid place-items-center font-semibold bg-[#046a38] text-white dark:bg-emerald-500 dark:text-emerald-950 ${className}`}
+    >
       {photo ? (
-        <img
-          src={photo}
-          alt={name}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%', display: 'block' }}
-        />
+        <img src={photo} alt={name} className="w-full h-full object-cover block" />
       ) : (
         initials(name || '?')
       )}

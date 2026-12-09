@@ -3,9 +3,9 @@ import { fmt, period, statusLabel, stepLabel, todayISO } from '../lib/core';
 import { ensureChain, stageApprover, useDb, userById, workingDays } from '../lib/db';
 import { cancelLeave } from '../lib/workflow';
 import { useHighlight } from '../components/highlight';
+import { Button, Card, PageHeader, StatusPill } from '../components/ui';
 import { useUI } from '../state/ui';
 
-// My applications as visual status cards with inline approval chain progress.
 export function MyApps({ user }: { user: User }) {
   const db = useDb();
   const { setModal, showView, toast } = useUI();
@@ -13,23 +13,21 @@ export function MyApps({ user }: { user: User }) {
   const rows = db.leaves.filter((l) => l.userId === user.id).sort((a, b) => b.submit.localeCompare(a.submit));
 
   return (
-    <section className="view active" id="view-myapps">
-      <div className="page-head">
-        <div>
-          <h2>My Applications</h2>
-          <p className="muted" style={{ margin: '2px 0 0' }}>{rows.length} total application{rows.length === 1 ? '' : 's'}</p>
-        </div>
-        <button className="btn primary" onClick={() => showView('apply')}>+ New application</button>
-      </div>
+    <section id="view-myapps">
+      <PageHeader
+        title="My Applications"
+        subtitle={`${rows.length} total application${rows.length === 1 ? '' : 's'}`}
+        actions={<Button variant="primary" onClick={() => showView('apply')}>+ New application</Button>}
+      />
 
       {!rows.length ? (
-        <div className="card empty-panel" id="myEmpty">
-          <strong>No applications yet</strong>
-          <p className="muted" style={{ margin: '6px 0 14px' }}>Submit your first leave request to track its approval progress here.</p>
-          <button className="btn primary" onClick={() => showView('apply')}>Apply for leave</button>
-        </div>
+        <Card className="py-12 text-center" id="myEmpty">
+          <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">No applications yet</div>
+          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1 mb-4">Submit your first leave request to track its approval progress here.</p>
+          <Button variant="primary" onClick={() => showView('apply')}>Apply for leave</Button>
+        </Card>
       ) : (
-        <div className="decision-grid" id="myTbody">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" id="myTbody">
           {rows.map((l) => {
             ensureChain(l);
             const wd = workingDays(l.start, l.end, userById(l.userId)?.dept);
@@ -38,56 +36,56 @@ export function MyApps({ user }: { user: User }) {
             const pct = Math.round((doneSteps / Math.max(1, steps.length)) * 100);
             const holder = l.status === 'Pending' ? stageApprover(l) : null;
             return (
-              <article className="card decision-card" key={l.id} data-detail={l.id}>
-                <div className="dc-head">
+              <Card key={l.id} className="flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-2">
                   <div>
-                    <strong style={{ fontSize: 14.5, color: 'var(--ink)' }}>{l.type}</strong>
-                    <div className="muted" style={{ marginTop: 2 }}>{period(l)} · {wd} working day{wd === 1 ? '' : 's'}</div>
+                    <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{l.type}</div>
+                    <div className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">{period(l)} · {wd} working day{wd === 1 ? '' : 's'}</div>
                   </div>
-                  <span className={'status ' + l.status}>{statusLabel(l.status)}</span>
+                  <StatusPill status={l.status} label={statusLabel(l.status)} />
                 </div>
 
-                <div className="app-progress">
-                  <div className="row" style={{ marginBottom: 6 }}>
-                    <span className="muted">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5 text-xs">
+                    <span className="text-gray-500 dark:text-zinc-400 truncate">
                       {l.status === 'Approved'
                         ? 'All approval stages complete'
                         : l.status === 'Pending' && holder
-                          ? `Awaiting ${holder.name} (${holder.title})`
+                          ? `Awaiting ${holder.name}`
                           : `Submitted ${fmt(l.submit)}`}
                     </span>
-                    <strong style={{ fontSize: 11.5, color: 'var(--ink)' }}>{pct}%</strong>
+                    <span className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{pct}%</span>
                   </div>
-                  <div className="balbar" style={{ margin: 0 }}>
-                    <i style={{ width: `${pct}%`, background: l.status === 'Rejected' ? 'var(--red)' : '#16a34a' }} />
+                  <div className="h-2 rounded-full bg-gray-100 dark:bg-zinc-800 overflow-hidden">
+                    <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: l.status === 'Rejected' ? '#dc2626' : '#16a34a' }} />
                   </div>
                 </div>
 
-                <p className="dc-reason">{l.reason || '—'}</p>
-                {l.comment ? <p className="muted" style={{ margin: 0 }}>Note: {l.comment}</p> : null}
+                <p className="text-xs text-gray-600 dark:text-zinc-300 bg-gray-50 dark:bg-zinc-900/70 rounded-xl px-3 py-2.5 m-0">{l.reason || '—'}</p>
+                {l.comment ? <p className="text-xs text-gray-500 m-0">Note: {l.comment}</p> : null}
 
-                <div className="dc-foot">
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <button className="btn ghost" data-progress={l.id} onClick={() => setModal({ name: 'progress', id: l.id })}>Progress</button>
-                    <button className="mini" data-detail={l.id} onClick={() => setModal({ name: 'detail', id: l.id })}>View</button>
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800 mt-auto">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'progress', id: l.id })}>Progress</Button>
+                    <Button variant="link" size="sm" onClick={() => setModal({ name: 'detail', id: l.id })}>View</Button>
                     {l.status === 'Approved' ? (
-                      <button className="btn primary" data-letter={l.id} onClick={() => setModal({ name: 'letter', id: l.id })}>Leave letter</button>
+                      <Button variant="primary" size="sm" onClick={() => setModal({ name: 'letter', id: l.id })}>Leave letter</Button>
                     ) : null}
                   </div>
                   {(l.status === 'Pending' || (l.status === 'Approved' && l.start > todayISO())) ? (
-                    <button
-                      className="mini"
-                      style={{ color: 'var(--red)' }}
-                      data-cancel={l.id}
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="text-red-600! dark:text-red-400!"
                       onClick={() => {
                         if (confirm('Cancel this leave request? If approved, the balance will be restored.')) toast(cancelLeave(l.id, user).message);
                       }}
                     >
                       Cancel
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
-              </article>
+              </Card>
             );
           })}
         </div>

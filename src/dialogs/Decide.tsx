@@ -3,10 +3,10 @@ import type { User } from '../types';
 import { useDb } from '../lib/db';
 import { decideLeave } from '../lib/workflow';
 import { Dlg, DlgHead } from '../components/Dlg';
+import { Button, INPUT_CLS } from '../components/ui';
 import { useUI } from '../state/ui';
 import { canViewDoc } from './Info';
 
-// Supporting-document viewer with the same access rules as the base.
 export function DocDialog({ user }: { user: User }) {
   const db = useDb();
   const { modal, closeModal } = useUI();
@@ -18,15 +18,15 @@ export function DocDialog({ user }: { user: User }) {
   return (
     <Dlg open onClose={closeModal}>
       <DlgHead title="Supporting document" onClose={closeModal} />
-      <div id="docBody" style={{ marginTop: 12 }}>
+      <div id="docBody" className="mt-3">
         {isImg && l.docData ? (
-          <img src={l.docData} alt="Supporting document" style={{ maxWidth: '100%', borderRadius: 12 }} />
+          <img src={l.docData} alt="Supporting document" className="max-w-full rounded-xl" />
         ) : isPdf && l.docData ? (
-          <iframe src={l.docData} title="Supporting document" style={{ width: '100%', height: '60vh', border: 0, borderRadius: 12 }} />
+          <iframe src={l.docData} title="Supporting document" className="w-full h-[60vh] border-0 rounded-xl" />
         ) : (
-          <p className="muted">
+          <p className="text-xs text-gray-500 dark:text-zinc-400">
             {l.doc} — preview is available after the file is re-attached with a stored copy.{' '}
-            {l.docData ? <a href={l.docData} download={l.doc}>Download</a> : 'No stored copy for this file.'}
+            {l.docData ? <a className="text-[#046a38] underline" href={l.docData} download={l.doc}>Download</a> : 'No stored copy for this file.'}
           </p>
         )}
       </div>
@@ -34,7 +34,6 @@ export function DocDialog({ user }: { user: User }) {
   );
 }
 
-// Approve / reject confirmation. Rejection requires a comment.
 export function DecideDialog({ user }: { user: User }) {
   const db = useDb();
   const { modal, closeModal, toast } = useUI();
@@ -45,25 +44,30 @@ export function DecideDialog({ user }: { user: User }) {
   if (!l) return null;
   const { action, override } = modal;
   return (
-    <Dlg
-      open
-      onClose={() => {
-        setComment('');
-        setErr('');
-        closeModal();
-      }}
-    >
+    <Dlg open onClose={() => { setComment(''); setErr(''); closeModal(); }}>
       <DlgHead title={(override ? 'HR override: ' : '') + (action === 'Approved' ? 'Approve leave' : 'Reject leave')} onClose={closeModal} />
-      <div>
-        <label className="f" style={{ marginTop: 14 }}>
-          Comment {action === 'Rejected' ? <span id="decideHint">(required for rejection)</span> : <span id="decideHint" className="muted">(optional for approval)</span>}
-          <textarea name="comment" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Add a comment" />
+      <div className="flex flex-col gap-4">
+        <label className="grid gap-1.5 text-xs font-semibold text-gray-700 dark:text-zinc-300">
+          <span>
+            Comment{' '}
+            <span className="font-normal text-gray-400">
+              {action === 'Rejected' ? '(required for rejection)' : '(optional for approval)'}
+            </span>
+          </span>
+          <textarea
+            name="comment"
+            rows={3}
+            className={INPUT_CLS}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="Add a comment..."
+          />
         </label>
-        <p id="decideErr" style={{ color: 'var(--red)', fontSize: 12.5, display: err ? 'block' : 'none' }}>{err}</p>
-        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
-          <button className="btn ghost" onClick={closeModal}>Cancel</button>
-          <button
-            className="btn primary"
+        {err ? <p className="text-xs font-medium text-red-600 m-0">{err}</p> : null}
+        <div className="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
+          <Button variant="ghost" onClick={closeModal}>Cancel</Button>
+          <Button
+            variant={action === 'Rejected' ? 'danger' : 'primary'}
             onClick={() => {
               if (action === 'Rejected' && !comment.trim()) {
                 setErr('A comment is required to reject.');
@@ -81,7 +85,7 @@ export function DecideDialog({ user }: { user: User }) {
             }}
           >
             Confirm
-          </button>
+          </Button>
         </div>
       </div>
     </Dlg>
