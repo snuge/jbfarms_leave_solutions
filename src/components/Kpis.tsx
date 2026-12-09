@@ -1,8 +1,8 @@
 import type { User } from '../types';
-import { ICONS } from '../lib/icons';
 import { todayISO } from '../lib/core';
 import { balance, canDecide, onLeaveToday, scopeFor, useDb, userById, workingDays } from '../lib/db';
-import { Icon } from './Icon';
+
+type BadgeTone = 'green' | 'amber' | 'red' | 'neutral';
 
 export function Kpis({ user }: { user: User }) {
   const db = useDb();
@@ -10,28 +10,20 @@ export function Kpis({ user }: { user: User }) {
   const total = on.length;
   const activeCount = db.users.filter((u) => u.active).length;
 
-  const kpi = (
-    ic: string,
+  const card = (
     label: string,
-    num: string | number,
-    unit: string,
-    pill: string,
-    sub: string,
-    tone: 'primary' | 'default' | 'warn' = 'default',
+    value: string | number,
+    badge: string,
+    caption: string,
+    tone: BadgeTone = 'neutral',
   ) => (
-    <div className={'card kpi' + (tone === 'primary' ? ' first' : tone === 'warn' ? ' kpi-warn' : '')}>
-      <div className="lab">
-        <span className="ic"><Icon svg={ic} /></span>
-        <span>{label}</span>
+    <div className="card sky-kpi">
+      <div className="sky-kpi-top">
+        <span className="sky-kpi-label">{label}</span>
+        <span className={`sky-badge ${tone}`}>{badge}</span>
       </div>
-      <div className="num">
-        {num}
-        {unit ? <small>{unit}</small> : null}
-      </div>
-      <div className="kpi-foot">
-        <span className="pill">{pill}</span>
-        {sub ? <span className="sub">{sub}</span> : null}
-      </div>
+      <div className="sky-kpi-val">{value}</div>
+      <div className="sky-kpi-cap">{caption}</div>
     </div>
   );
 
@@ -45,17 +37,16 @@ export function Kpis({ user }: { user: User }) {
     const deptOn = on.filter((l) => userById(l.userId)?.dept === user.dept).length;
     return (
       <section className="upper">
-        {kpi(ICONS.cal, 'Annual leave left', ab.remaining, 'days', `${tier}-day tier`, `of ${ab.ent} days`, 'primary')}
-        {kpi(ICONS.check, 'My pending', myPend, myPend === 1 ? 'request' : 'requests', myPend ? 'in review' : 'all clear', 'your applications')}
-        {kpi(
-          ICONS.nextleave,
-          'Next approved leave',
+        {card('Annual Leave Left', `${ab.remaining}d`, `${tier}d tier`, `${ab.used} used · ${ab.pend} pending`, 'green')}
+        {card('Pending Requests', myPend, myPend ? 'in review' : 'all clear', 'Your active applications', myPend ? 'amber' : 'green')}
+        {card(
+          'Next Approved',
           nx ? new Date(nx.start + 'T00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—',
-          '',
-          nx ? nx.type : 'none scheduled',
-          nx ? `${workingDays(nx.start, nx.end, user.dept)} working day(s)` : '',
+          nx ? nx.type.replace(' Leave', '') : 'none',
+          nx ? `${workingDays(nx.start, nx.end, user.dept)} working day(s)` : 'No upcoming leave',
+          nx ? 'green' : 'neutral',
         )}
-        {kpi(ICONS.team, 'Team on leave today', deptOn, 'staff', user.dept, 'your department')}
+        {card('Team Off Today', deptOn, user.dept, 'Colleagues on approved leave', 'neutral')}
       </section>
     );
   }
@@ -63,15 +54,15 @@ export function Kpis({ user }: { user: User }) {
   if (user.role === 'SUPERVISOR') {
     const ab = balance(user.id, 'Annual Leave');
     const teamIds = scopeFor(user);
-    const teamOn = on.filter((l) => teamIds.includes(l.userId));
-    const teamPend = db.leaves.filter((l) => l.status === 'Pending' && teamIds.includes(l.userId));
-    const awaitMe = db.leaves.filter((l) => l.status === 'Pending' && canDecide(l, user));
+    const teamOn = on.filter((l) => teamIds.includes(l.userId)).length;
+    const teamPend = db.leaves.filter((l) => l.status === 'Pending' && teamIds.includes(l.userId)).length;
+    const awaitMe = db.leaves.filter((l) => l.status === 'Pending' && canDecide(l, user)).length;
     return (
       <section className="upper">
-        {kpi(ICONS.check, 'Awaiting my approval', awaitMe.length, awaitMe.length === 1 ? 'request' : 'requests', awaitMe.length ? 'needs decision' : 'all clear', 'your team', 'primary')}
-        {kpi(ICONS.team, 'Team on leave today', teamOn.length, 'staff', `${teamPend.length} pending`, 'your team')}
-        {kpi(ICONS.cal, 'Team pending', teamPend.length, teamPend.length === 1 ? 'request' : 'requests', 'all stages', 'team applications')}
-        {kpi(ICONS.nextleave, 'My annual left', ab.remaining, 'days', `${user.annualTier || 10}-day tier`, `of ${ab.ent} days`)}
+        {card('Awaiting Approval', awaitMe, awaitMe ? 'action needed' : 'clear', 'Direct reports queue', awaitMe ? 'amber' : 'green')}
+        {card('Team Off Today', teamOn, `${teamPend} pending`, 'Approved absences today', 'neutral')}
+        {card('Team Pending', teamPend, 'all stages', 'Open team requests', teamPend ? 'amber' : 'neutral')}
+        {card('My Annual Left', `${ab.remaining}d`, `${user.annualTier || 10}d tier`, `Of ${ab.ent} days entitlement`, 'green')}
       </section>
     );
   }
@@ -87,14 +78,14 @@ export function Kpis({ user }: { user: User }) {
         if (!(ap[i].end < ap[j].start || ap[j].end < ap[i].start)) ovn++;
       }
     }
-    const deptOn = on.filter((l) => userById(l.userId)?.dept === user.dept);
-    const awaitMe = db.leaves.filter((l) => l.status === 'Pending' && canDecide(l, user));
+    const deptOn = on.filter((l) => userById(l.userId)?.dept === user.dept).length;
+    const awaitMe = db.leaves.filter((l) => l.status === 'Pending' && canDecide(l, user)).length;
     return (
       <section className="upper">
-        {kpi(ICONS.check, 'Awaiting my approval', awaitMe.length, awaitMe.length === 1 ? 'request' : 'requests', awaitMe.length ? 'needs decision' : 'all clear', user.dept, 'primary')}
-        {kpi(ICONS.team, 'Dept on leave today', deptOn.length, 'staff', ovn ? `${ovn} overlap${ovn > 1 ? 's' : ''}` : 'no overlaps', user.dept, ovn ? 'warn' : 'default')}
-        {kpi(ICONS.cal, 'Dept days used', deptUsed, 'days', 'this year', user.dept)}
-        {kpi(ICONS.nextleave, 'My annual left', myBal.remaining, 'days', `${user.annualTier || 10}-day tier`, `of ${myBal.ent} days`)}
+        {card('Awaiting Approval', awaitMe, awaitMe ? 'action needed' : 'clear', `${user.dept} department`, awaitMe ? 'amber' : 'green')}
+        {card('Dept Off Today', deptOn, ovn ? `${ovn} overlap` : 'no overlap', `${user.dept} active absences`, ovn ? 'red' : 'green')}
+        {card('Dept Days Used', `${deptUsed}d`, 'YTD', `Approved days in ${user.dept}`, 'neutral')}
+        {card('My Annual Left', `${myBal.remaining}d`, `${user.annualTier || 10}d tier`, `Of ${myBal.ent} days entitlement`, 'green')}
       </section>
     );
   }
@@ -106,15 +97,14 @@ export function Kpis({ user }: { user: User }) {
     const missing = db.leaves.filter((l) => l.status === 'Approved' && (db.types.find((t) => t.name === l.type)?.docRequired) && !l.doc).length;
     return (
       <section className="upper">
-        {kpi(ICONS.employees, 'Total employees', activeCount, 'staff', `${added} added`, 'this month', 'primary')}
-        {kpi(ICONS.myapps, 'Approved to record', toFile, 'leaves', missing ? `${missing} missing docs` : 'docs complete', 'ready to file', missing ? 'warn' : 'default')}
-        {kpi(ICONS.cal, 'Pending org-wide', db.leaves.filter((l) => l.status === 'Pending').length, 'requests', 'read-only', 'in approval flow')}
-        {kpi(ICONS.team, 'On leave today', total, 'staff', `${activeCount ? Math.round((total / activeCount) * 100) : 0}%`, 'of active staff')}
+        {card('Active Employees', activeCount, `+${added} this mo`, `${db.departments.length} departments`, 'green')}
+        {card('Approved to File', toFile, missing ? `${missing} missing doc` : 'complete', 'Ready for record filing', missing ? 'amber' : 'green')}
+        {card('Pending Org-wide', db.leaves.filter((l) => l.status === 'Pending').length, 'in flow', 'Awaiting manager/HR decision', 'neutral')}
+        {card('On Leave Today', total, `${activeCount ? Math.round((total / activeCount) * 100) : 0}%`, 'Of active workforce', 'neutral')}
       </section>
     );
   }
 
-  // HR Manager / General Manager
   const pending = db.leaves.filter((l) => l.status === 'Pending').length;
   const stale = db.leaves.filter(
     (l) => l.status === 'Pending' && (Date.now() - new Date(l.submit + 'T00:00').getTime()) / 86400000 > 3,
@@ -123,10 +113,10 @@ export function Kpis({ user }: { user: User }) {
 
   return (
     <section className="upper">
-      {kpi(ICONS.check, 'Pending approvals', pending, pending === 1 ? 'request' : 'requests', pending ? 'needs decision' : 'all clear', 'org-wide', 'primary')}
-      {kpi(ICONS.team, 'On leave today', total, total === 1 ? 'employee' : 'employees', `${pctOn}% of staff`, 'active today')}
-      {kpi(ICONS.cal, 'Waiting over 3 days', stale, stale === 1 ? 'request' : 'requests', stale ? 'needs follow-up' : 'on track', 'older than 3 days', stale ? 'warn' : 'default')}
-      {kpi(ICONS.employees, 'Active headcount', activeCount, 'staff', `${db.departments.length} departments`, 'active accounts')}
+      {card('Pending Approvals', pending, pending ? 'needs review' : 'all clear', 'Open requests org-wide', pending ? 'amber' : 'green')}
+      {card('On Leave Today', total, `${pctOn}% of staff`, `${activeCount - total} staff available today`, 'green')}
+      {card('Overdue (> 3 days)', stale, stale ? 'follow up' : 'on track', 'Waiting longer than 3 days', stale ? 'red' : 'green')}
+      {card('Active Headcount', activeCount, `${db.departments.length} depts`, 'Registered staff accounts', 'neutral')}
     </section>
   );
 }

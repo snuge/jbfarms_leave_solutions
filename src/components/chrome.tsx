@@ -23,11 +23,33 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const [bellOpen, setBellOpen] = useState(false);
+  const [dark, setDark] = useState(() => {
+    try {
+      const saved = localStorage.getItem('jbfarms-theme') === 'dark';
+      if (saved) document.documentElement.setAttribute('data-theme', 'dark');
+      return saved;
+    } catch {
+      return false;
+    }
+  });
   const timer = useRef<number | null>(null);
   const bellRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const nav = navItemsFor(user, ICONS);
   const items = runSearch(db, user, nav.map((n) => ({ key: n.key, label: n.label })), q);
+
+  const toggleTheme = () => {
+    setDark((prev) => {
+      const next = !prev;
+      document.documentElement.setAttribute('data-theme', next ? 'dark' : 'light');
+      try {
+        localStorage.setItem('jbfarms-theme', next ? 'dark' : 'light');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,8 +93,7 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
 
   const unread = db.notifications.filter((n) => n.userId === user.id && !n.read);
   const mine = db.notifications.filter((n) => n.userId === user.id).slice(-10).reverse();
-  const activeLabel = nav.find((n) => n.key === view)?.label ?? 'Dashboard';
-  const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  const activeLabel = view === 'dashboard' ? 'Overview' : (nav.find((n) => n.key === view)?.label ?? 'Overview');
 
   return (
     <header className="top">
@@ -80,14 +101,7 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
         <button type="button" className="mobile-menu-btn" aria-label="Open menu" onClick={onOpenMobileNav}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
-        <div>
-          <h1 id="pageTitle">{activeLabel}</h1>
-          <div className="crumb">
-            <span>{todayLabel}</span>
-            <span className="crumb-sep">·</span>
-            <b>{roleDisplay(user)}</b>
-          </div>
-        </div>
+        <h1 id="pageTitle">{activeLabel}</h1>
       </div>
       <div className="topright">
         <div className="searchwrap" ref={searchRef}>
@@ -145,6 +159,23 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
             </div>
           ) : null}
         </div>
+        <button
+          type="button"
+          className="sq"
+          onClick={toggleTheme}
+          aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={dark ? 'Light mode' : 'Dark mode'}
+        >
+          {dark ? (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+          )}
+        </button>
         <div ref={bellRef} style={{ position: 'relative' }}>
           <button
             className="sq" id="bellBtn" aria-label="Notifications"
@@ -199,13 +230,7 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
             </div>
           ) : null}
         </div>
-        <button type="button" className="user" onClick={() => setModal({ name: 'staff', id: user.id })}>
-          <Avatar name={user.name} photo={user.photo} id="topAvatar" />
-          <div className="user-meta">
-            <strong id="topName">{user.name}</strong>
-            <small id="topRole">{roleDisplay(user)}</small>
-          </div>
-        </button>
+        <button type="button" className="btn primary" onClick={() => setModal({ name: 'newLeave' })}>+ Apply</button>
       </div>
     </header>
   );
@@ -222,34 +247,22 @@ export function Sidebar({
   onToggle: () => void;
   onNavigate: () => void;
 }) {
-  const { showView, view } = useUI();
-  const nav = navItemsFor(user, ICONS);
+  const { showView, setModal, view } = useUI();
+  const allNav = navItemsFor(user, ICONS);
+  const mainNav = allNav.filter((n) => n.key !== 'settings');
+  const settingsItem = allNav.find((n) => n.key === 'settings');
+
   return (
     <aside id="sidebar" className={collapsed ? 'collapsed' : ''}>
       <div className="brand">
-        <div className="brand-row">
-          <div className="brand-logo" onClick={() => { showView('dashboard'); onNavigate(); }} style={{ cursor: 'pointer' }}>
-            <img className="brand-full" src="/assets/logo/logo-full.svg" alt="JB Farms Limited" />
-            <img className="brand-jb" src="/assets/logo/logo-mark.svg" alt="JB Farms" />
-          </div>
-          <button
-            type="button"
-            className="rail-toggle"
-            onClick={onToggle}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              {collapsed
-                ? <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16M13 10l2 2-2 2" /></>
-                : <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16M15 10l-2 2 2 2" /></>}
-            </svg>
-          </button>
+        <div className="brand-logo" onClick={() => { showView('dashboard'); onNavigate(); }} style={{ cursor: 'pointer' }}>
+          <img className="brand-full" src="/assets/logo/logo-full.svg" alt="JB Farms Limited" />
+          <img className="brand-jb" src="/assets/logo/logo-mark.svg" alt="JB Farms" />
         </div>
-        <small>LEAVE MANAGEMENT</small>
       </div>
+
       <nav id="nav" aria-label="Main navigation">
-        {nav.map((n) => (
+        {mainNav.map((n) => (
           <button
             key={n.key}
             className={'nav' + (view === n.key ? ' on' : '')}
@@ -267,6 +280,50 @@ export function Sidebar({
           </button>
         ))}
       </nav>
+
+      <div className="rail-foot">
+        {settingsItem ? (
+          <button
+            className={'nav' + (view === 'settings' ? ' on' : '')}
+            data-nav="settings"
+            title={collapsed ? 'Settings' : undefined}
+            aria-label="Settings"
+            onClick={() => {
+              showView('settings');
+              onNavigate();
+            }}
+          >
+            <Icon svg={settingsItem.icon} />
+            <span className="nav-label">Settings</span>
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="nav rail-collapse-btn"
+          onClick={onToggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            {collapsed
+              ? <path d="M9 6l6 6-6 6" />
+              : <path d="M15 6l-6 6 6 6" />}
+          </svg>
+          <span className="nav-label">Collapse</span>
+        </button>
+        <button
+          type="button"
+          className="rail-user"
+          onClick={() => setModal({ name: 'staff', id: user.id })}
+          title={collapsed ? `${user.name} (${roleDisplay(user)})` : undefined}
+        >
+          <Avatar name={user.name} photo={user.photo} size={32} fontSize={11} id="topAvatar" />
+          <div className="rail-user-meta">
+            <strong id="topName">{user.name}</strong>
+            <small id="topRole">{roleDisplay(user)}</small>
+          </div>
+        </button>
+      </div>
     </aside>
   );
 }
@@ -286,19 +343,19 @@ export function Greeting({ user }: { user: User }) {
   useEffect(() => {
     if (greetKey === 0) return;
     setShow(true);
-    const t2 = window.setTimeout(() => setShow(false), 3200);
+    const t2 = window.setTimeout(() => setShow(false), 3000);
     return () => window.clearTimeout(t2);
   }, [greetKey]);
   const h = new Date().getHours();
   const g = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const sub =
     user.isGM || user.role === 'HR_MANAGER'
-      ? 'Here is the full JB Farms leave picture for today.'
+      ? 'Org-wide leave overview is ready.'
       : user.role === 'SUPERVISOR' || user.role === 'MANAGER'
-        ? 'Your team queue and who is off today are ready.'
+        ? 'Your team queue is ready.'
         : user.role === 'HR_OFFICER'
-          ? 'Imports, records and reports are ready for today.'
-          : 'Your balances and applications are up to date.';
+          ? 'Records and reports are ready.'
+          : 'Your leave balances are up to date.';
   return (
     <div id="greeting" aria-live="polite" className={show ? 'show' : ''}>
       <Avatar name={user.name} photo={user.photo} className="greet-ic" id="greetIc" />

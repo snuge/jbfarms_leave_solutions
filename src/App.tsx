@@ -47,7 +47,6 @@ function Root() {
     }
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [pwBannerDismissed, setPwBannerDismissed] = useState(false);
 
   const toggleSidebar = () => {
     setSidebarCollapsed((prev) => {
@@ -65,7 +64,6 @@ function Root() {
     if (user && entered.current !== user.id) {
       entered.current = user.id;
       showView('dashboard');
-      setPwBannerDismissed(false);
       onEnter(user.id);
     }
     if (!user) entered.current = null;
@@ -85,15 +83,6 @@ function Root() {
       <main>
         <Topbar user={user} onOpenMobileNav={() => setMobileNavOpen(true)} />
         <div id="saveWarn" className="warn" style={{ display: 'none' }}>Saving failed in this browser. Your latest change may not persist after reload.</div>
-        {user.must_change_password && !pwBannerDismissed && view !== 'settings' ? (
-          <div className="pw-banner" role="status">
-            <span>You are signed in with the default password. Update it in Settings to secure your account.</span>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button type="button" className="btn primary" onClick={() => showView('settings')}>Update password</button>
-              <button type="button" className="x" aria-label="Dismiss" onClick={() => setPwBannerDismissed(true)}>×</button>
-            </div>
-          </div>
-        ) : null}
         <Greeting user={user} />
         {view === 'dashboard' ? <Dashboard user={user} /> : null}
         {view === 'apply' ? <Apply user={user} /> : null}
