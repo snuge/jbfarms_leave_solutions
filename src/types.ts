@@ -106,6 +106,7 @@ export interface Db {
   leaves: Leave[];
   entitlements: Entitlement[];
   departments: string[];
+  deptSchedules?: Record<string, 'mon-fri' | 'mon-sat'>;
   notifications: Notification[];
   audit: AuditEntry[];
   emails: Email[];

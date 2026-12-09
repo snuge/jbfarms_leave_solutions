@@ -109,7 +109,7 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>
-        <h1 id="pageTitle" className="text-[22px] font-semibold tracking-tight text-gray-900 dark:text-gray-100 m-0 truncate">
+        <h1 id="pageTitle" className="text-[18px] font-semibold tracking-tight text-gray-900 dark:text-gray-100 m-0 truncate">
           {activeLabel}
         </h1>
       </div>
@@ -320,7 +320,7 @@ export function Sidebar({
               title={collapsed ? n.label : undefined}
               aria-label={n.label}
               onClick={() => { showView(n.key); onNavigate(); }}
-              className={`relative flex items-center gap-2.5 h-9 rounded-xl text-[13px] transition-colors ${
+              className={`relative flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] transition-colors ${
                 collapsed ? 'justify-center px-0' : 'px-2.5'
               } ${
                 active
@@ -347,7 +347,7 @@ export function Sidebar({
             title={collapsed ? 'Settings' : undefined}
             aria-label="Settings"
             onClick={() => { showView('settings'); onNavigate(); }}
-            className={`flex items-center gap-2.5 h-9 rounded-xl text-[13px] transition-colors ${
+            className={`flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] transition-colors ${
               collapsed ? 'justify-center px-0' : 'px-2.5'
             } ${
               view === 'settings'
@@ -364,7 +364,7 @@ export function Sidebar({
           type="button"
           onClick={onToggle}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={`hidden md:flex items-center gap-2.5 h-9 rounded-xl text-[13px] text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-gray-100 transition-colors ${
+          className={`hidden md:flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-gray-100 transition-colors ${
             collapsed ? 'justify-center px-0' : 'px-2.5'
           }`}
         >

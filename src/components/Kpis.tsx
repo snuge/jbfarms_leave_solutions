@@ -17,10 +17,10 @@ export function Kpis({ user }: { user: User }) {
         <span className="text-xs font-medium text-gray-500 dark:text-zinc-400 whitespace-nowrap">{label}</span>
         <Badge tone={tone}>{badge}</Badge>
       </div>
-      <div className="text-[28px] leading-none font-semibold tracking-tight text-gray-900 dark:text-gray-100 tabular-nums">
+      <div className="text-[24px] leading-none font-semibold tracking-tight text-gray-900 dark:text-gray-100 tabular-nums">
         {value}
       </div>
-      <div className="text-[11.5px] text-gray-400 dark:text-zinc-500">{caption}</div>
+      <div className="text-[11px] text-gray-400 dark:text-zinc-500">{caption}</div>
     </Card>
   );
 
@@ -108,36 +108,11 @@ export function Kpis({ user }: { user: User }) {
   ).length;
   const pctOn = activeCount ? Math.round((total / activeCount) * 100) : 0;
 
-  // Compute departments with overlapping active (Pending or Approved) leaves
-  const today = todayISO();
-  const activeLeaves = db.leaves.filter((l) => (l.status === 'Approved' || l.status === 'Pending') && l.end >= today);
-  const overlapDepts = new Set<string>();
-  for (let i = 0; i < activeLeaves.length; i++) {
-    const d1 = userById(activeLeaves[i].userId)?.dept;
-    if (!d1) continue;
-    for (let j = i + 1; j < activeLeaves.length; j++) {
-      if (activeLeaves[i].userId === activeLeaves[j].userId) continue;
-      const d2 = userById(activeLeaves[j].userId)?.dept;
-      if (d1 !== d2) continue;
-      if (!(activeLeaves[i].end < activeLeaves[j].start || activeLeaves[j].end < activeLeaves[i].start)) {
-        overlapDepts.add(d1);
-      }
-    }
-  }
-  const ovList = Array.from(overlapDepts);
-
   return (
-    <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+    <section className="grid grid-cols-1 sm:grid-cols-3 gap-5">
       {card('Pending Approvals', pending, pending ? 'review' : 'clear', 'Open requests org-wide', pending ? 'amber' : 'green')}
       {card('On Leave Today', total, `${pctOn}% off`, `${activeCount - total} staff available today`, 'green')}
       {card('Overdue (> 3d)', stale, stale ? 'follow up' : 'on track', 'Waiting longer than 3 days', stale ? 'red' : 'green')}
-      {card(
-        'Dept Overlaps',
-        ovList.length,
-        ovList.length ? ovList[0] : 'clear',
-        ovList.length ? `${ovList.slice(0, 2).join(', ')} have concurrent dates` : 'No overlapping dept dates',
-        ovList.length ? 'amber' : 'green',
-      )}
     </section>
   );
 }

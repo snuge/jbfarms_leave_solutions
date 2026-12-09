@@ -71,7 +71,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
       <div>
-        <h2 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-gray-100 m-0">{title}</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight text-gray-900 dark:text-gray-100 m-0">{title}</h2>
         {subtitle ? <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 mb-0">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -80,7 +80,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 export const INPUT_CLS =
-  'w-full rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:border-[#046a38] focus:outline-none focus:ring-2 focus:ring-[#046a38]/15 transition';
+  'w-full rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-[13px] text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:border-[#046a38] focus:outline-none focus:ring-2 focus:ring-[#046a38]/15 transition';
 
 export const SELECT_CLS =
-  'rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium text-gray-800 dark:text-gray-100 focus:border-[#046a38] focus:outline-none cursor-pointer';
+  'rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-gray-800 dark:text-gray-100 focus:border-[#046a38] focus:outline-none cursor-pointer';

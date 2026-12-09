@@ -304,11 +304,18 @@ export function isHoliday(s: string): boolean {
   return db.holidays.some((h) => h.date === s);
 }
 
+export function deptSchedule(dept?: string): 'mon-fri' | 'mon-sat' {
+  if (!dept) return 'mon-fri';
+  const saved = db.deptSchedules?.[dept];
+  if (saved) return saved;
+  return dept.toLowerCase() === 'security' ? 'mon-sat' : 'mon-fri';
+}
+
 export function isWorkday(s: string, dept?: string): boolean {
   const d = new Date(s + 'T00:00');
   const day = d.getDay();
   if (day === 0) return false;
-  if (dept !== 'Security' && day === 6) return false;
+  if (deptSchedule(dept) !== 'mon-sat' && day === 6) return false;
   return !isHoliday(s);
 }
 

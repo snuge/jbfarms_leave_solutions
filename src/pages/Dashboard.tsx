@@ -1,6 +1,6 @@
 import type { User } from '../types';
 import { iso, period, statusLabel, stepLabel, todayISO } from '../lib/core';
-import { balance, canDecide, isHoliday, onLeaveToday, useDb, userById, workingDays } from '../lib/db';
+import { balance, canDecide, deptSchedule, isHoliday, onLeaveToday, useDb, userById, workingDays } from '../lib/db';
 import { eligibleTypeKeys } from '../lib/policy';
 import { typeKeyForName } from '../lib/config';
 import { useHighlight } from '../components/highlight';
@@ -12,13 +12,13 @@ import { useUI } from '../state/ui';
 
 /** Compute next working day after a leave's end date (respecting Security Mon–Sat and public holidays). */
 function nextReturnDate(endISO: string, dept?: string): string {
-  const isSec = (dept || '').toLowerCase() === 'security';
+  const isSixDay = deptSchedule(dept) === 'mon-sat';
   const d = new Date(endISO + 'T00:00');
   for (let i = 0; i < 14; i++) {
     d.setDate(d.getDate() + 1);
     const wd = d.getDay();
     const s = iso(d);
-    const off = isSec ? wd === 0 : wd === 0 || wd === 6;
+    const off = isSixDay ? wd === 0 : wd === 0 || wd === 6;
     if (!off && !isHoliday(s)) {
       return d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
     }
