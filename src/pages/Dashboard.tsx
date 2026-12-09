@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { User } from '../types';
+import type { Leave, User } from '../types';
 import { iso, period, statusLabel, stepLabel } from '../lib/core';
-import { balance, canDecide, onLeaveToday, useDb, userById, workingDays } from '../lib/db';
+import { balance, canDecide, deptSchedule, isHoliday, nextWorkday, onLeaveToday, useDb, userById, workingDays } from '../lib/db';
 import { eligibleTypeKeys } from '../lib/policy';
 import { typeKeyForName } from '../lib/config';
 import { useHighlight } from '../components/highlight';
@@ -27,6 +27,286 @@ function smoothPath(pts: Array<{ x: number; y: number }>): string {
     d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
   }
   return d;
+}
+
+/** Mini 10-day visual calendar/timeline ribbon for a single leave request */
+function LeaveTimelineRibbon({ leave, dept, color }: { leave: Leave; dept?: string; color: string }) {
+  const startD = new Date(leave.start + 'T00:00');
+  const endD = new Date(leave.end + 'T00:00');
+  const spanDays = Math.max(1, Math.round((endD.getTime() - startD.getTime()) / 86400000) + 1);
+  const windowSize = Math.max(10, Math.min(14, spanDays + 4));
+  const lead = Math.max(1, Math.floor((windowSize - spanDays) / 2));
+
+  const isSixDay = deptSchedule(dept) === 'mon-sat';
+  const backISO = nextWorkday(leave.end, dept);
+  const dowNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+  const days = Array.from({ length: windowSize }, (_, i) => {
+    const d = new Date(startD);
+    d.setDate(startD.getDate() - lead + i);
+    const s = iso(d);
+    const dow = d.getDay();
+    const isWeekend = isSixDay ? dow === 0 : dow === 0 || dow === 6;
+    const hol = isHoliday(s);
+    const inLeave = s >= leave.start && s <= leave.end;
+    const isStart = s === leave.start;
+    const isEnd = s === leave.end;
+    const isBack = s === backISO;
+    return { s, num: d.getDate(), dow: dowNames[dow], month: d.toLocaleDateString('en-GB', { month: 'short' }), isWeekend, hol, inLeave, isStart, isEnd, isBack };
+  });
+
+  return (
+    <div className="rounded-xl border border-emerald-950/[0.07] dark:border-white/[0.07] bg-[#f7fbf8] dark:bg-white/[0.025] px-3 py-2.5">
+      <div className="flex items-center justify-between text-[10.5px] text-gray-400 mb-2">
+        <span className="font-semibold uppercase tracking-wider">Off-Days Timeline · {days[0].month}{days[days.length - 1].month !== days[0].month ? `–${days[days.length - 1].month}` : ''}</span>
+        <span className="text-[#1b6546] dark:text-emerald-400 font-medium">
+          Back {new Date(backISO + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+        </span>
+      </div>
+
+      <div
+        className="grid gap-1"
+        style={{ gridTemplateColumns: `repeat(${windowSize}, minmax(0, 1fr))` }}
+      >
+        {days.map((d) => (
+          <div
+            key={d.s}
+            title={`${d.s}${d.hol ? ' (Holiday)' : d.isWeekend ? ' (Weekend)' : d.inLeave ? ' (On leave)' : d.isBack ? ' (Return to work)' : ''}`}
+            className={`flex flex-col items-center rounded-lg py-1 transition-colors ${
+              d.isWeekend || d.hol ? 'bg-emerald-950/[0.04] dark:bg-white/[0.04]' : ''
+            }`}
+          >
+            <span className="text-[9.5px] font-medium text-gray-400 leading-none">{d.dow}</span>
+            <span
+              className={`text-[11px] font-semibold tabular-nums mt-1 leading-none ${
+                d.inLeave
+                  ? 'text-gray-900 dark:text-white'
+                  : d.isBack
+                    ? 'text-[#1b6546] dark:text-emerald-400'
+                    : d.isWeekend || d.hol
+                      ? 'text-gray-400'
+                      : 'text-gray-600 dark:text-zinc-300'
+              }`}
+            >
+              {d.num}
+            </span>
+            <div className="w-full px-0.5 mt-1.5 h-2 flex items-center">
+              {d.inLeave ? (
+                <div
+                  className={`h-2 w-full ${d.isStart && d.isEnd ? 'rounded-full' : d.isStart ? 'rounded-l-full' : d.isEnd ? 'rounded-r-full' : ''}`}
+                  style={{ background: d.isWeekend || d.hol ? `${color}55` : color }}
+                />
+              ) : d.isBack ? (
+                <div className="w-1.5 h-1.5 rounded-full mx-auto bg-[#1b6546] dark:bg-emerald-400" />
+              ) : d.hol ? (
+                <div className="w-1.5 h-1.5 rounded-full mx-auto bg-red-400" />
+              ) : null}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Hybrid Pending Decisions: Split Master-Detail Triage Box + Per-Person Timeline Ribbon */
+function PendingDecisionsTriage({
+  pendingAll,
+  typeColor,
+}: {
+  pendingAll: Leave[];
+  typeColor: (name: string) => string;
+}) {
+  const { setModal, showView } = useUI();
+  const peek = pendingAll.slice(0, 4);
+  const [selectedId, setSelectedId] = useState<number | null>(peek[0]?.id ?? null);
+
+  const overdueCount = pendingAll.filter(
+    (l) => (Date.now() - new Date(l.submit + 'T00:00').getTime()) / 86400000 > 3,
+  ).length;
+
+  // Auto-advance if currently selected item was approved/declined
+  const activeLeave = peek.find((l) => l.id === selectedId) ?? peek[0] ?? null;
+  const activeUser = activeLeave ? userById(activeLeave.userId) : undefined;
+
+  if (!peek.length) {
+    return (
+      <Card>
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <h2 className="text-[13px] font-semibold text-gray-900 dark:text-gray-100 m-0">Pending Decisions</h2>
+          <Button variant="link" size="sm" onClick={() => showView('approvals')}>Review queue →</Button>
+        </div>
+        <div className="py-6 text-center text-xs text-gray-500">All caught up. No pending requests awaiting your decision.</div>
+      </Card>
+    );
+  }
+
+  const activeDays = activeLeave && activeUser ? workingDays(activeLeave.start, activeLeave.end, activeUser.dept) : 0;
+  const activeAge = activeLeave ? Math.floor((Date.now() - new Date(activeLeave.submit + 'T00:00').getTime()) / 86400000) : 0;
+  const activeOverdue = activeAge > 3;
+  const activeStep = activeLeave ? activeLeave.chain[Math.min(activeLeave.stage, activeLeave.chain.length - 1)] : '';
+  const activeColor = activeLeave ? typeColor(activeLeave.type) : '#1b6546';
+
+  return (
+    <Card className="p-0! overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-emerald-950/[0.07] dark:border-white/[0.07]">
+        <div className="flex items-center gap-2">
+          <h2 className="text-[13px] font-semibold text-gray-900 dark:text-gray-100 m-0">Pending Decisions</h2>
+          <Badge tone="amber">{pendingAll.length}</Badge>
+          {overdueCount > 0 ? <Badge tone="red">{overdueCount} overdue</Badge> : null}
+        </div>
+        <Button variant="link" size="sm" onClick={() => showView('approvals')}>
+          View all ({pendingAll.length}) →
+        </Button>
+      </div>
+
+      {/* Split Master-Detail Body */}
+      <div className="grid grid-cols-1 lg:grid-cols-12">
+        {/* Left Selectable Rail (max 4 items) */}
+        <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-emerald-950/[0.07] dark:border-white/[0.07] divide-y divide-emerald-950/[0.06] dark:divide-white/[0.06]">
+          {peek.map((l) => {
+            const u = userById(l.userId);
+            if (!u) return null;
+            const isSel = activeLeave?.id === l.id;
+            const age = Math.floor((Date.now() - new Date(l.submit + 'T00:00').getTime()) / 86400000);
+            const late = age > 3;
+            const shortDate = new Date(l.start + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+            return (
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => setSelectedId(l.id)}
+                className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors border-l-[3px] ${
+                  isSel
+                    ? 'bg-[#edf7f1] dark:bg-emerald-500/12 border-l-[#1b6546] dark:border-l-emerald-400'
+                    : 'border-l-transparent hover:bg-[#f6faf7] dark:hover:bg-white/[0.03]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Avatar name={u.name} photo={u.photo} size={30} fontSize={10.5} />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">{u.name}</div>
+                    <div className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">
+                      {u.dept} · {l.type.replace(' Leave', '')} · {shortDate}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  title={late ? `Overdue ${age}d` : 'Within SLA'}
+                  className={`w-2 h-2 rounded-full shrink-0 ${late ? 'bg-red-500' : 'bg-amber-400'}`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Right Detail Triage Pane + Timeline Ribbon */}
+        {activeLeave && activeUser ? (
+          <div className="lg:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+            {/* Person Header */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <Avatar name={activeUser.name} photo={activeUser.photo} size={36} fontSize={12} />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{activeUser.name}</div>
+                  <div className="text-[11.5px] text-gray-500 dark:text-zinc-400 truncate">
+                    {activeUser.title} · {activeUser.dept}
+                  </div>
+                </div>
+              </div>
+              <Badge tone={activeOverdue ? 'red' : 'amber'}>
+                {activeOverdue ? `Overdue · ${activeAge}d` : `${activeStep ? stepLabel(activeStep) : 'Pending'} stage`}
+              </Badge>
+            </div>
+
+            {/* Compact 3-Column Summary */}
+            <div className="grid grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-xl bg-[#f6faf7] dark:bg-white/[0.03] px-3 py-2">
+                <div className="text-[10.5px] text-gray-400">Leave Type</div>
+                <div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5 flex items-center gap-1.5 truncate">
+                  <i className="w-2 h-2 rounded-full shrink-0" style={{ background: activeColor }} />
+                  <span className="truncate">{activeLeave.type}</span>
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#f6faf7] dark:bg-white/[0.03] px-3 py-2">
+                <div className="text-[10.5px] text-gray-400">Dates &amp; Duration</div>
+                <div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5 tabular-nums truncate">
+                  {period(activeLeave)} ({activeDays}d)
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#f6faf7] dark:bg-white/[0.03] px-3 py-2">
+                <div className="text-[10.5px] text-gray-400">Queue State</div>
+                <div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5 truncate">
+                  {activeStep ? `Awaiting ${stepLabel(activeStep)}` : 'In review'}
+                </div>
+              </div>
+            </div>
+
+            {/* Per-Person Timeline Ribbon (from Concept 4) */}
+            <LeaveTimelineRibbon leave={activeLeave} dept={activeUser.dept} color={activeColor} />
+
+            {/* Workflow Steps + Attachment Chip + Action Buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-950/[0.06] dark:border-white/[0.06]">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                {activeLeave.chain.map((st, idx) => {
+                  const done = idx < activeLeave.stage;
+                  const current = idx === activeLeave.stage;
+                  return (
+                    <span key={st + idx} className="inline-flex items-center gap-1">
+                      <span
+                        className={`px-2 py-0.5 rounded-md font-semibold ${
+                          done
+                            ? 'bg-emerald-50 text-[#1b6546] dark:bg-emerald-500/15 dark:text-emerald-400'
+                            : current
+                              ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                              : 'bg-gray-100 text-gray-400 dark:bg-white/[0.05] dark:text-zinc-500'
+                        }`}
+                      >
+                        {done ? '✓ ' : ''}{stepLabel(st)}
+                      </span>
+                      {idx < activeLeave.chain.length - 1 ? <span className="text-gray-300 dark:text-zinc-600">→</span> : null}
+                    </span>
+                  );
+                })}
+
+                {activeLeave.doc ? (
+                  <button
+                    type="button"
+                    onClick={() => setModal({ name: 'doc', id: activeLeave.id })}
+                    className="ml-1 inline-flex items-center gap-1 rounded-lg border border-emerald-950/12 dark:border-white/12 bg-white dark:bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-gray-700 dark:text-zinc-200 hover:border-[#1b6546]"
+                  >
+                    📎 {activeLeave.doc}
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Button variant="link" size="sm" onClick={() => setModal({ name: 'detail', id: activeLeave.id })}>
+                  Details
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="hover:text-red-600! hover:border-red-200!"
+                  onClick={() => setModal({ name: 'decide', id: activeLeave.id, action: 'Rejected', override: false })}
+                >
+                  Decline
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setModal({ name: 'decide', id: activeLeave.id, action: 'Approved', override: false })}
+                >
+                  Approve Request
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </Card>
+  );
 }
 
 function LeaveActivityChart() {
@@ -181,7 +461,6 @@ function LeaveActivityChart() {
         </svg>
       </div>
 
-      {/* Compact inline Who's Off Today pill strip */}
       <div className="pt-2.5 border-t border-emerald-950/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 text-xs">
         <span className="text-[11px] text-gray-500 dark:text-zinc-400">
           Off today:{' '}
@@ -210,9 +489,7 @@ export function Dashboard({ user }: { user: User }) {
   const allPendingForMe = db.leaves
     .filter((l) => l.status === 'Pending' && canDecide(l, user))
     .sort((a, b) => a.submit.localeCompare(b.submit));
-  const pendingPeek = allPendingForMe.slice(0, 4);
 
-  // Recent Activity Table rows (latest 5 org-wide leave requests)
   const recentActivity = db.leaves
     .slice()
     .sort((a, b) => b.submit.localeCompare(a.submit) || b.id - a.id)
@@ -427,87 +704,14 @@ export function Dashboard({ user }: { user: User }) {
   }
 
   // HR Manager / GM / Manager / Supervisor:
-  // Row 1: 3 Clean KPI Cards (no fake mini bars)
-  // Row 2: Full-width Horizontal Pending Decisions Quick-Peek (max 4 cards)
+  // Row 1: 3 Clickable KPI Cards with ↗ arrow affordance (zero meaningless word badges)
+  // Row 2: Hybrid Pending Decisions (Concept 3 Split Master-Detail Triage + Concept 4 Timeline Ribbon)
   // Row 3: Recent Leave Activity Table (7 cols) + Leave Activity Graph (5 cols)
   return (
     <section id="view-dashboard" className="flex flex-col gap-5">
       <div id="dashKpis"><Kpis user={user} /></div>
 
-      <Card>
-        <div className="flex items-center justify-between gap-3 mb-3.5">
-          <div className="flex items-center gap-2">
-            <h2 className="text-[13px] font-semibold text-gray-900 dark:text-gray-100 m-0">Pending Decisions</h2>
-            {allPendingForMe.length > 0 ? <Badge tone="amber">{allPendingForMe.length}</Badge> : null}
-          </div>
-          <Button variant="link" size="sm" onClick={() => showView('approvals')}>
-            View all ({allPendingForMe.length}) →
-          </Button>
-        </div>
-
-        {pendingPeek.length ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-            {pendingPeek.map((l) => {
-              const u = userById(l.userId);
-              if (!u) return null;
-              const days = workingDays(l.start, l.end, u.dept);
-              const ageDays = Math.floor((Date.now() - new Date(l.submit + 'T00:00').getTime()) / 86400000);
-              const overdue = ageDays > 3;
-              return (
-                <div
-                  key={l.id}
-                  onClick={() => setModal({ name: 'detail', id: l.id })}
-                  className="rounded-xl border border-emerald-950/[0.08] dark:border-white/[0.08] bg-[#f7fbf8] dark:bg-white/[0.03] hover:border-[#046a38]/40 p-3.5 flex flex-col justify-between gap-3 cursor-pointer transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Avatar name={u.name} photo={u.photo} size={30} fontSize={10.5} />
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">{u.name}</div>
-                        <div className="text-[11px] text-gray-400 truncate">{u.dept}</div>
-                      </div>
-                    </div>
-                    {overdue ? <Badge tone="red">{ageDays}d</Badge> : null}
-                  </div>
-
-                  <div className="text-xs">
-                    <div className="flex items-center gap-1.5 font-medium text-gray-800 dark:text-zinc-200 truncate">
-                      <i className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: typeColor(l.type) }} />
-                      <span className="truncate">{l.type}</span>
-                    </div>
-                    <div className="text-[11px] text-gray-400 tabular-nums mt-0.5">
-                      {period(l)} · {days}d
-                    </div>
-                  </div>
-
-                  <div
-                    className="flex items-center gap-1.5 pt-2.5 border-t border-emerald-950/[0.06] dark:border-white/[0.06]"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Button
-                      variant="approve"
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: false })}
-                    >
-                      Approve
-                    </Button>
-                    <button
-                      title="Reject"
-                      onClick={() => setModal({ name: 'decide', id: l.id, action: 'Rejected', override: false })}
-                      className="w-7 h-7 rounded-lg grid place-items-center text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 text-xs transition-colors shrink-0"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="py-6 text-center text-xs text-gray-500">No pending requests.</div>
-        )}
-      </Card>
+      <PendingDecisionsTriage pendingAll={allPendingForMe} typeColor={typeColor} />
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         {recentTableCard}
