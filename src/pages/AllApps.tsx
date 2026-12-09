@@ -42,7 +42,10 @@ export function AllApps() {
                       <td>{period(l)}</td>
                       <td>{workingDays(l.start, l.end, userById(l.userId)?.dept)}</td>
                       <td><span className={'status ' + l.status}>{statusLabel(l.status)}</span></td>
-                      <td><button className="mini" data-detail={l.id} onClick={() => setModal({ name: 'detail', id: l.id })}>View</button></td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <button className="mini" data-detail={l.id} onClick={() => setModal({ name: 'detail', id: l.id })}>View</button>
+                        {l.status === 'Approved' ? <button className="mini" data-letter={l.id} onClick={() => setModal({ name: 'letter', id: l.id })}>Letter</button> : null}
+                      </td>
                     </tr>
                   );
                 })}

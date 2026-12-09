@@ -1,7 +1,8 @@
 import type { User } from '../types';
-import { initials, period } from '../lib/core';
+import { period } from '../lib/core';
 import { canDecide, useDb, userById, workingDays } from '../lib/db';
 import { awaitingLabel } from '../lib/workflow';
+import { Avatar } from '../components/Avatar';
 import { useHighlight } from '../components/highlight';
 import { useUI } from '../state/ui';
 
@@ -23,12 +24,12 @@ export function Approvals({ user }: { user: User }) {
                 const u = userById(l.userId);
                 return (
                   <tr key={l.id} data-detail={l.id}>
-                    <td><div className="who"><div className="avatar" style={{ width: 34, height: 34, fontSize: 11 }}>{initials(u?.name || '?')}</div><div><strong>{u?.name || ''}</strong><small>{u?.dept || ''}</small></div></div></td>
+                    <td><div className="who"><Avatar name={u?.name || '?'} photo={u?.photo} size={34} fontSize={11} /><div><strong>{u?.name || ''}</strong><small>{u?.dept || ''}</small></div></div></td>
                     <td>{l.type}<br /><span className="chip">{awaitingLabel(l)}</span></td>
                     <td>{period(l)}</td>
                     <td>{workingDays(l.start, l.end, userById(l.userId)?.dept)}</td>
                     <td><span className="reason">{l.reason}</span></td>
-                    <td>{l.doc ? <span className="chip">{l.doc}</span> : '—'}</td>
+                    <td>{l.doc ? <button type="button" className="mini" onClick={() => setModal({ name: 'doc', id: l.id })}>{l.doc}</button> : '—'}</td>
                     <td>
                       <button className="approveBtn" data-approve={l.id} onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: false })}>Approve</button>
                       <button className="xbtn" data-reject={l.id} onClick={() => setModal({ name: 'decide', id: l.id, action: 'Rejected', override: false })}>✕</button>{' '}
