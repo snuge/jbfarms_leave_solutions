@@ -14,7 +14,7 @@ export function Kpis({ user }: { user: User }) {
   const card = (label: string, value: string | number, badge: string, caption: string, tone: BadgeTone = 'neutral') => (
     <Card className="flex flex-col justify-between gap-2.5 h-full p-5!">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-gray-500 dark:text-zinc-400 truncate">{label}</span>
+        <span className="text-xs font-medium text-gray-500 dark:text-zinc-400 whitespace-nowrap">{label}</span>
         <Badge tone={tone}>{badge}</Badge>
       </div>
       <div className="text-[28px] leading-none font-semibold tracking-tight text-gray-900 dark:text-gray-100 tabular-nums">
@@ -110,8 +110,8 @@ export function Kpis({ user }: { user: User }) {
 
   return (
     <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-      {card('Pending Approvals', pending, pending ? 'needs review' : 'all clear', 'Open requests org-wide', pending ? 'amber' : 'green')}
-      {card('On Leave Today', total, `${pctOn}% of staff`, `${activeCount - total} staff available today`, 'green')}
+      {card('Pending Approvals', pending, pending ? 'review' : 'clear', 'Open requests org-wide', pending ? 'amber' : 'green')}
+      {card('On Leave Today', total, `${pctOn}% off`, `${activeCount - total} staff available today`, 'green')}
       {card('Overdue (> 3d)', stale, stale ? 'follow up' : 'on track', 'Waiting longer than 3 days', stale ? 'red' : 'green')}
       {card('Active Headcount', activeCount, `${db.departments.length} depts`, 'Registered staff accounts', 'neutral')}
     </section>

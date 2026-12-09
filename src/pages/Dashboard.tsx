@@ -1,264 +1,385 @@
-import { useState } from 'react';
 import type { User } from '../types';
-import { period, statusLabel, stepLabel } from '../lib/core';
-import { balance, canDecide, onLeaveToday, useDb, userById } from '../lib/db';
-import { useHighlight } from '../components/highlight';
-import { Kpis } from '../components/Kpis';
-import { WeekChart } from '../components/WeekChart';
+import { period, statusLabel, stepLabel, todayISO } from '../lib/core';
+import { balance, canDecide, onLeaveToday, useDb, userById, workingDays } from '../lib/db';
 import { eligibleTypeKeys } from '../lib/policy';
 import { typeKeyForName } from '../lib/config';
+import { useHighlight } from '../components/highlight';
+import { Kpis } from '../components/Kpis';
+import { MonthCal, useCalState } from '../components/Cal';
+import { Avatar } from '../components/Avatar';
 import { Badge, Button, Card, StatusPill } from '../components/ui';
 import { useUI } from '../state/ui';
 
 export function Dashboard({ user }: { user: User }) {
   const db = useDb();
   const { setModal, showView } = useUI();
-  const [week, setWeek] = useState('This Week');
+  const cal = useCalState();
   useHighlight('dashboard');
 
   const isEmp = user.role === 'EMPLOYEE';
   const isOfficer = user.role === 'HR_OFFICER';
+  const today = todayISO();
 
-  const eligKeys = eligibleTypeKeys(user);
-  const applyTypes = db.types.filter((t) => t.active && eligKeys.includes(typeKeyForName(t.name) as never));
-  const on = onLeaveToday();
+  const onToday = onLeaveToday();
   const activeCount = db.users.filter((u) => u.active).length;
+
+  const upcomingApproved = db.leaves
+    .filter((l) => l.status === 'Approved' && l.start > today)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, 5);
 
   const allPendingForMe = db.leaves
     .filter((l) => l.status === 'Pending' && canDecide(l, user))
     .sort((a, b) => a.submit.localeCompare(b.submit));
-  const pendingForMe = allPendingForMe.slice(0, 4);
+  const pendingForMe = allPendingForMe.slice(0, 6);
 
-  const totalReq = Math.max(1, db.leaves.length);
-  const supPassed = db.leaves.filter((l) => l.status === 'Approved' || (l.status === 'Pending' && l.stage >= 1)).length;
-  const mgrPassed = db.leaves.filter((l) => l.status === 'Approved' || (l.status === 'Pending' && l.stage >= 2)).length;
-  const approvedAll = db.leaves.filter((l) => l.status === 'Approved').length;
-  const approvalRate = Math.round((approvedAll / totalReq) * 100);
+  const typeColor = (name: string) => db.types.find((t) => t.name === name)?.color || '#046a38';
 
-  const funnelStages = [
-    { label: 'Submitted', count: db.leaves.length, pct: 100 },
-    { label: 'Supervisor', count: supPassed, pct: Math.round((supPassed / totalReq) * 100) },
-    { label: 'Manager', count: mgrPassed, pct: Math.round((mgrPassed / totalReq) * 100) },
-    { label: 'Approved', count: approvedAll, pct: approvalRate },
-  ];
-
-  const myAnn = balance(user.id, 'Annual Leave');
-  const gaugeMain = isEmp ? myAnn.remaining : Math.max(0, activeCount - on.length);
-  const gaugeSub = isEmp ? 'Annual Days Left' : 'Staff Available';
-  const gaugeRatio = isEmp
-    ? (myAnn.ent ? myAnn.remaining / myAnn.ent : 0)
-    : (activeCount ? (activeCount - on.length) / activeCount : 1);
-  const gaugeFooterLabel = isEmp ? 'Annual Entitlement' : 'Total Headcount';
-  const gaugeFooterVal = isEmp ? `${myAnn.ent}d` : String(activeCount);
-
-  const balItems = applyTypes.map((t) => ({ type: t, bal: balance(user.id, t.name) }));
-  const totalRem = balItems.reduce((a, x) => a + x.bal.remaining, 0);
-  const totalUsed = balItems.reduce((a, x) => a + x.bal.used, 0);
-  const totalPend = balItems.reduce((a, x) => a + x.bal.pend, 0);
-  const totalEnt = Math.max(1, balItems.reduce((a, x) => a + x.bal.ent, 0));
-
-  return (
-    <section id="view-dashboard" className="flex flex-col gap-5">
-      {/* Row 1: 4 Equal-Height KPI Cards */}
-      <div id="dashKpis"><Kpis user={user} /></div>
-
-      {/* Row 2: Dual-Curve Trend (7 cols) + Approval Pipeline (5 cols) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-        <Card className="xl:col-span-7">
-          <WeekChart week={week} setWeek={setWeek} />
-        </Card>
-        <Card className="xl:col-span-5 flex flex-col justify-between">
-          <div className="flex items-start justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Approval Pipeline</h2>
-              <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 mb-0">Submission to final approval</p>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] text-gray-400">Approval rate</div>
-              <div className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center justify-end gap-1.5 tabular-nums">
-                {approvalRate}% <Badge tone="green">live</Badge>
-              </div>
-            </div>
+  // Shared right-hand panel for Approvers & HR Officers: Who's Off Today + Upcoming Approved
+  const coveragePanel = (
+    <Card className="xl:col-span-5 flex flex-col justify-between gap-5">
+      <div>
+        <div className="flex items-center justify-between gap-2 mb-3.5">
+          <div>
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Who&apos;s Off Today</h2>
+            <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 mb-0">
+              {activeCount - onToday.length} of {activeCount} staff available
+            </p>
           </div>
+          <Badge tone={onToday.length ? 'green' : 'neutral'}>{onToday.length} away</Badge>
+        </div>
 
-          <div className="grid grid-cols-4 gap-3 items-end h-[186px] pt-2" aria-label="Approval funnel chart">
-            {funnelStages.map((st, gi) => {
-              const barHeights = [1, 0.94, 0.88, 0.82, 0.76];
+        {onToday.length ? (
+          <div className="divide-y divide-gray-100 dark:divide-zinc-800">
+            {onToday.slice(0, 5).map((l) => {
+              const u = userById(l.userId);
+              if (!u) return null;
               return (
-                <div className="flex flex-col justify-end h-full gap-1.5" key={st.label}>
-                  <span className="text-[11px] font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{st.pct}%</span>
-                  <div className="flex items-end gap-[3px] h-[120px]">
-                    {barHeights.map((mult, bi) => {
-                      const h = Math.max(12, Math.round(st.pct * mult));
-                      const isHi = bi === 0;
-                      return (
-                        <span
-                          key={bi}
-                          style={{ height: `${h}%`, opacity: isHi ? 1 : 0.78 - gi * 0.04 }}
-                          className={`flex-1 rounded-full min-h-[10px] transition-all ${isHi ? 'bg-emerald-600' : 'bg-gray-200 dark:bg-zinc-700'}`}
-                        />
-                      );
-                    })}
+                <div
+                  key={l.id}
+                  onClick={() => setModal({ name: 'detail', id: l.id })}
+                  className="py-2.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50/80 dark:hover:bg-zinc-800/40 -mx-2 px-2 rounded-lg transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar user={u} size="sm" />
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-medium text-gray-900 dark:text-gray-100 truncate">{u.name}</div>
+                      <div className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">
+                        {u.dept} · {l.type}
+                      </div>
+                    </div>
                   </div>
-                  <div className="pt-1">
-                    <div className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">{st.label}</div>
-                    <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{st.count}</div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[11px] font-medium text-gray-700 dark:text-zinc-300 tabular-nums">{period(l)}</div>
+                    <div className="text-[10.5px] text-gray-400">
+                      {workingDays(l.start, l.end, u.dept)}d
+                    </div>
                   </div>
                 </div>
               );
             })}
           </div>
-        </Card>
+        ) : (
+          <div className="py-5 px-3 rounded-xl bg-gray-50 dark:bg-zinc-800/50 text-center text-xs text-gray-500 dark:text-zinc-400">
+            Full team attendance today. No staff on approved leave.
+          </div>
+        )}
       </div>
 
-      {/* Row 3: 3-Column Bento (Gauge | Segmented Leave Balance | Pending Decisions / Apps) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <Card className="lg:col-span-3 flex flex-col justify-between">
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">{isEmp ? 'Annual Balance' : 'Workforce Status'}</h2>
-          <div className="relative grid place-items-center my-3">
-            <svg viewBox="0 0 200 116" className="w-48 max-w-full h-auto block" aria-hidden="true">
-              <path d="M 22 102 A 78 78 0 0 1 178 102" fill="none" className="stroke-gray-200 dark:stroke-zinc-800" strokeWidth="12" strokeLinecap="round" />
-              <path
-                d="M 22 102 A 78 78 0 0 1 178 102"
-                fill="none"
-                stroke="#16a34a"
-                strokeWidth="12"
-                strokeLinecap="round"
-                strokeDasharray={`${Math.round(245 * Math.max(0.05, Math.min(1, gaugeRatio)))} 245`}
-              />
-            </svg>
-            <div className="absolute bottom-2 text-center">
-              <div className="text-3xl font-semibold tracking-tight text-gray-900 dark:text-gray-100 tabular-nums">{gaugeMain}</div>
-              <div className="text-xs text-gray-500 dark:text-zinc-400">{gaugeSub}</div>
-            </div>
-          </div>
-          <div className="flex items-center justify-between pt-3 border-t border-dashed border-gray-200 dark:border-zinc-800 text-xs">
-            <span className="text-gray-500 dark:text-zinc-400">{gaugeFooterLabel}</span>
-            <strong className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{gaugeFooterVal}</strong>
-          </div>
-        </Card>
+      <div className="pt-4 border-t border-gray-100 dark:border-zinc-800">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500 m-0">
+            Upcoming Approved
+          </h3>
+          <Button variant="link" size="sm" onClick={() => showView('calendar')}>Open Calendar →</Button>
+        </div>
 
-        <Card className="lg:col-span-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <h2 id="typesTitle" className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">My Leave Balance ({new Date().getFullYear()})</h2>
-              <span className="text-[11px] text-gray-400">Click to apply</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3 mb-3.5">
-              <div><div className="text-[11px] text-gray-400">Remaining</div><div className="text-base font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{totalRem}d</div></div>
-              <div><div className="text-[11px] text-gray-400">Used</div><div className="text-base font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{totalUsed}d</div></div>
-              <div><div className="text-[11px] text-gray-400">Pending</div><div className="text-base font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{totalPend}d</div></div>
-            </div>
-            <div className="flex gap-1 h-2 rounded-full overflow-hidden mb-4" role="presentation">
-              {balItems.map(({ type, bal }) => (
-                <span
-                  key={type.id}
-                  className="h-full rounded-full block"
-                  style={{ width: `${Math.max(4, (bal.remaining / totalEnt) * 100)}%`, background: type.color }}
-                  title={`${type.name}: ${bal.remaining} of ${bal.ent} days left`}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5" id="typeRows">
-            {balItems.map(({ type, bal }) => (
-              <button
-                key={type.id}
-                type="button"
-                data-apply-type={type.name}
-                onClick={() => setModal({ name: 'newLeave', type: type.name })}
-                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-xs text-gray-600 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-gray-100 transition-colors text-left"
-              >
-                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                  <i className="w-2 h-2 rounded-full shrink-0" style={{ background: type.color }} />
-                  <span className="truncate">{type.name.replace(' Leave', '')}</span>
-                </span>
-                <strong className="font-semibold text-gray-900 dark:text-gray-100 tabular-nums shrink-0">{bal.remaining}/{bal.ent}d</strong>
-              </button>
-            ))}
-          </div>
-        </Card>
-
-        <Card className="lg:col-span-5 flex flex-col">
-          {isEmp ? (
-            <>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">My Applications</h2>
-                <Button variant="link" size="sm" onClick={() => showView('myapps')}>View all →</Button>
-              </div>
-              <div className="divide-y divide-gray-100 dark:divide-zinc-800">
-                {db.leaves.filter((l) => l.userId === user.id).slice(-4).reverse().map((l) => (
-                  <div className="py-2.5 flex items-center justify-between gap-3" key={l.id}>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">{l.type}</div>
-                      <div className="text-[11px] text-gray-500 dark:text-zinc-400">{period(l)}</div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <StatusPill status={l.status} label={statusLabel(l.status)} />
-                      <Button variant="link" size="sm" onClick={() => setModal({ name: 'progress', id: l.id })}>Track</Button>
-                    </div>
+        {upcomingApproved.length ? (
+          <div className="flex flex-col gap-2">
+            {upcomingApproved.map((l) => {
+              const u = userById(l.userId);
+              if (!u) return null;
+              return (
+                <div
+                  key={l.id}
+                  onClick={() => setModal({ name: 'detail', id: l.id })}
+                  className="flex items-center justify-between gap-3 py-1.5 px-2 -mx-2 rounded-lg cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: typeColor(l.type) }} />
+                    <span className="text-xs font-medium text-gray-800 dark:text-zinc-200 truncate">{u.name}</span>
+                    <span className="text-[11px] text-gray-400 truncate hidden sm:inline">· {u.dept}</span>
                   </div>
-                ))}
-                {!db.leaves.some((l) => l.userId === user.id) ? <p className="text-xs text-gray-500 py-6 text-center m-0">No applications yet.</p> : null}
+                  <span className="text-[11px] text-gray-500 dark:text-zinc-400 tabular-nums shrink-0">{period(l)}</span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-xs text-gray-400 m-0">No upcoming approved leaves scheduled.</p>
+        )}
+      </div>
+    </Card>
+  );
+
+  // Employee Dashboard: KPIs + My Applications & Eligible Balances (Left) + Team Calendar (Right)
+  if (isEmp) {
+    const eligKeys = eligibleTypeKeys(user);
+    const applyTypes = db.types.filter((t) => t.active && eligKeys.includes(typeKeyForName(t.name) as never));
+    const myApps = db.leaves.filter((l) => l.userId === user.id).slice(-5).reverse();
+
+    return (
+      <section id="view-dashboard" className="flex flex-col gap-5">
+        <div id="dashKpis"><Kpis user={user} /></div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-7 flex flex-col gap-5">
+            <Card>
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">My Applications</h2>
+                  <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 mb-0">Track approval progress and download approved letters</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="link" size="sm" onClick={() => showView('myapps')}>View all →</Button>
+                </div>
               </div>
-            </>
-          ) : isOfficer ? (
-            <>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Ready to File</h2>
-                <Button variant="link" size="sm" onClick={() => showView('allapps')}>All records →</Button>
-              </div>
-              <div className="divide-y divide-gray-100 dark:divide-zinc-800">
-                {db.leaves.filter((l) => l.status === 'Approved').slice(0, 4).map((l) => {
-                  const u = userById(l.userId);
-                  return (
-                    <div className="py-2.5 flex items-center justify-between gap-3" key={l.id}>
+
+              {myApps.length ? (
+                <div className="divide-y divide-gray-100 dark:divide-zinc-800">
+                  {myApps.map((l) => (
+                    <div key={l.id} className="py-3 flex items-center justify-between gap-4">
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">{u?.name || ''}</div>
-                        <div className="text-[11px] text-gray-500 dark:text-zinc-400">{l.type} · {period(l)}</div>
-                      </div>
-                      <Button variant="link" size="sm" onClick={() => setModal({ name: 'letter', id: l.id })}>Letter</Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Pending Decisions</h2>
-                <Button variant="link" size="sm" onClick={() => showView('approvals')}>View all ({allPendingForMe.length}) →</Button>
-              </div>
-              <div className="divide-y divide-gray-100 dark:divide-zinc-800">
-                {pendingForMe.map((l) => {
-                  const u = userById(l.userId);
-                  const step = l.chain[Math.min(l.stage, l.chain.length - 1)];
-                  return (
-                    <div className="py-2.5 flex items-center justify-between gap-3" key={l.id}>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">{u?.name || ''}</div>
-                        <div className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">
-                          {l.type} · {period(l)} · {step ? stepLabel(step) : 'Pending'}
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: typeColor(l.type) }} />
+                          <span className="text-[13px] font-semibold text-gray-900 dark:text-gray-100 truncate">{l.type}</span>
+                          <span className="text-xs text-gray-400">· {workingDays(l.start, l.end, user.dept)}d</span>
+                        </div>
+                        <div className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 pl-4">
+                          {period(l)}
+                          {l.status === 'Pending' && l.chain[l.stage] ? ` · Awaiting ${stepLabel(l.chain[l.stage])}` : ''}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button variant="approve" size="sm" onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: false })}>Approve</Button>
-                        <button
-                          title="Reject"
-                          onClick={() => setModal({ name: 'decide', id: l.id, action: 'Rejected', override: false })}
-                          className="w-7 h-7 rounded-lg grid place-items-center text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 text-xs transition-colors"
-                        >
-                          ✕
-                        </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <StatusPill status={l.status} label={statusLabel(l.status)} />
+                        <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'progress', id: l.id })}>Track</Button>
+                        {l.status === 'Approved' ? (
+                          <Button variant="link" size="sm" onClick={() => setModal({ name: 'letter', id: l.id })}>Letter</Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-8 text-center">
+                  <p className="text-xs text-gray-500 dark:text-zinc-400 mb-3">You haven&apos;t submitted any leave applications yet.</p>
+                  <Button variant="primary" size="sm" onClick={() => setModal({ name: 'newLeave' })}>+ Apply for Leave</Button>
+                </div>
+              )}
+            </Card>
+
+            <Card>
+              <div className="flex items-center justify-between gap-2 mb-3.5">
+                <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">My Leave Entitlements ({new Date().getFullYear()})</h2>
+                <span className="text-xs text-gray-400">Click any type to apply</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" id="typeRows">
+                {applyTypes.map((t) => {
+                  const b = balance(user.id, t.name);
+                  const pct = b.ent ? Math.min(100, Math.round((b.remaining / b.ent) * 100)) : 0;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      data-apply-type={t.name}
+                      onClick={() => setModal({ name: 'newLeave', type: t.name })}
+                      className="p-3.5 rounded-xl border border-gray-200 dark:border-zinc-800 hover:border-[#046a38]/50 hover:bg-gray-50/70 dark:hover:bg-zinc-800/40 text-left transition-all"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-gray-800 dark:text-zinc-200 truncate">
+                          <i className="w-2 h-2 rounded-full shrink-0" style={{ background: t.color }} />
+                          <span className="truncate">{t.name}</span>
+                        </span>
+                        <span className="text-xs font-semibold text-gray-900 dark:text-gray-100 tabular-nums shrink-0">
+                          {b.remaining}/{b.ent}d
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-gray-100 dark:bg-zinc-800 overflow-hidden">
+                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: t.color }} />
+                      </div>
+                      <div className="text-[11px] text-gray-400 mt-1.5">
+                        {b.used} used · {b.pend} pending
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
+
+          <Card className="xl:col-span-5">
+            <MonthCal cal={cal} idp="dashCal" detailId={true} />
+          </Card>
+        </div>
+      </section>
+    );
+  }
+
+  // HR Officer Dashboard: KPIs + Approved Leaves Ready to File (Left) + Who's Off & Upcoming (Right)
+  if (isOfficer) {
+    const readyToFile = db.leaves
+      .filter((l) => l.status === 'Approved')
+      .slice()
+      .reverse()
+      .slice(0, 6);
+
+    return (
+      <section id="view-dashboard" className="flex flex-col gap-5">
+        <div id="dashKpis"><Kpis user={user} /></div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+          <Card className="xl:col-span-7 flex flex-col">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Approved Leaves Ready to File</h2>
+                <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 mb-0">Generate official leave letters and verify supporting documents</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'emp' })}>+ Add Staff</Button>
+                <Button variant="link" size="sm" onClick={() => showView('allapps')}>All records →</Button>
+              </div>
+            </div>
+
+            {readyToFile.length ? (
+              <div className="divide-y divide-gray-100 dark:divide-zinc-800">
+                {readyToFile.map((l) => {
+                  const u = userById(l.userId);
+                  if (!u) return null;
+                  return (
+                    <div key={l.id} className="py-3 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Avatar user={u} size="sm" />
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold text-gray-900 dark:text-gray-100 truncate">
+                            {u.name} <span className="font-normal text-gray-400">· {u.dept}</span>
+                          </div>
+                          <div className="text-xs text-gray-500 dark:text-zinc-400 truncate">
+                            {l.type} · {period(l)} · {workingDays(l.start, l.end, u.dept)}d
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'detail', id: l.id })}>View</Button>
+                        <Button variant="primary" size="sm" onClick={() => setModal({ name: 'letter', id: l.id })}>Leave Letter</Button>
                       </div>
                     </div>
                   );
                 })}
-                {!pendingForMe.length ? <p className="text-xs text-gray-500 py-6 text-center m-0">All caught up. No pending requests.</p> : null}
               </div>
-            </>
+            ) : (
+              <div className="py-10 text-center text-xs text-gray-500">No approved leave records to file yet.</div>
+            )}
+          </Card>
+
+          {coveragePanel}
+        </div>
+      </section>
+    );
+  }
+
+  // HR Manager / GM / Manager / Supervisor Dashboard:
+  // Lean 2-tier layout: 4 KPIs + Hero Action Row (Pending Decisions 7 cols | Who's Off & Upcoming 5 cols)
+  return (
+    <section id="view-dashboard" className="flex flex-col gap-5">
+      <div id="dashKpis"><Kpis user={user} /></div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <Card className="xl:col-span-7 flex flex-col">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Pending Decisions</h2>
+                {allPendingForMe.length > 0 ? <Badge tone="amber">{allPendingForMe.length} awaiting you</Badge> : null}
+              </div>
+              <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 mb-0">
+                Review and act on leave requests in your approval queue
+              </p>
+            </div>
+            <Button variant="link" size="sm" onClick={() => showView('approvals')}>
+              View all ({allPendingForMe.length}) →
+            </Button>
+          </div>
+
+          {pendingForMe.length ? (
+            <div className="divide-y divide-gray-100 dark:divide-zinc-800">
+              {pendingForMe.map((l) => {
+                const u = userById(l.userId);
+                if (!u) return null;
+                const step = l.chain[Math.min(l.stage, l.chain.length - 1)];
+                const days = workingDays(l.start, l.end, u.dept);
+                const ageDays = Math.floor((Date.now() - new Date(l.submit + 'T00:00').getTime()) / 86400000);
+                const overdue = ageDays > 3;
+                return (
+                  <div key={l.id} className="py-3.5 flex items-center justify-between gap-4">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <Avatar user={u} size="sm" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[13px] font-semibold text-gray-900 dark:text-gray-100">{u.name}</span>
+                          <span className="text-[11px] text-gray-400">{u.dept}</span>
+                          {overdue ? <Badge tone="red">Overdue · {ageDays}d</Badge> : null}
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-zinc-300 mt-0.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <i className="w-1.5 h-1.5 rounded-full" style={{ background: typeColor(l.type) }} />
+                            {l.type}
+                          </span>
+                          <span className="text-gray-300 dark:text-zinc-700">·</span>
+                          <span className="tabular-nums">{period(l)} ({days}d)</span>
+                          <span className="text-gray-300 dark:text-zinc-700">·</span>
+                          <span className="text-gray-500 dark:text-zinc-400">Stage: {step ? stepLabel(step) : 'Pending'}</span>
+                          {l.doc ? <Badge tone="neutral">📎 Doc</Badge> : null}
+                        </div>
+                        {l.reason ? (
+                          <div className="text-[11.5px] text-gray-400 dark:text-zinc-500 truncate mt-0.5 max-w-md">
+                            {l.reason}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'detail', id: l.id })}>
+                        View
+                      </Button>
+                      <Button
+                        variant="approve"
+                        size="sm"
+                        onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: false })}
+                      >
+                        Approve
+                      </Button>
+                      <button
+                        title="Reject"
+                        onClick={() => setModal({ name: 'decide', id: l.id, action: 'Rejected', override: false })}
+                        className="w-7 h-7 rounded-lg grid place-items-center text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 text-xs transition-colors"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="py-12 text-center">
+              <div className="text-sm font-medium text-gray-900 dark:text-gray-100">All caught up</div>
+              <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1 mb-0">No pending leave requests require your decision right now.</p>
+            </div>
           )}
         </Card>
+
+        {coveragePanel}
       </div>
     </section>
   );
