@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { SessionProvider, useSession, type ViewKey } from './state/session';
+import { useEffect, useRef, useState } from 'react';
+import { SessionProvider, useSession } from './state/session';
 import { UIProvider, useUI } from './state/ui';
 import { getDb } from './lib/db';
 import { playChimeFor } from './lib/sound';
@@ -25,40 +25,75 @@ import { NewLeaveDialog } from './dialogs/NewLeave';
 import { EmpDialog } from './dialogs/Emp';
 import { ImportDialog } from './dialogs/Import';
 
-function onEnter(userId: number, showView: (v: ViewKey) => void, toast: (m: string) => void) {
+function onEnter(userId: number) {
   const d = getDb();
   const u = d.users.find((x) => x.id === userId);
   if (!u) return;
   const unread = d.notifications.filter((n) => n.userId === u.id && !n.read).length;
   playChimeFor(unread, (u.prefs || {}).sound !== false);
-  if (u.must_change_password) {
-    showView('settings');
-    toast('Please set a new password to continue.');
-  }
 }
 
 function Root() {
   const { user } = useSession();
-  const { view, showView, toast, modal } = useUI();
+  const { view, showView, modal } = useUI();
   const entered = useRef<number | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      const saved = localStorage.getItem('jbfarms-sidebar-collapsed');
+      if (saved !== null) return saved === '1';
+      return window.innerWidth < 1100;
+    } catch {
+      return false;
+    }
+  });
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [pwBannerDismissed, setPwBannerDismissed] = useState(false);
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('jbfarms-sidebar-collapsed', next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (user && entered.current !== user.id) {
       entered.current = user.id;
       showView('dashboard');
-      onEnter(user.id, showView, toast);
+      setPwBannerDismissed(false);
+      onEnter(user.id);
     }
     if (!user) entered.current = null;
-  }, [user, showView, toast]);
+  }, [user, showView]);
 
   if (!user) return <Login />;
 
   return (
-    <div id="appShell" className="app" style={{ display: 'flex' }}>
-      <Sidebar user={user} />
+    <div id="appShell" className={'app' + (sidebarCollapsed ? ' rail-collapsed' : '') + (mobileNavOpen ? ' mobile-nav-open' : '')}>
+      {mobileNavOpen ? <div className="nav-backdrop" onClick={() => setMobileNavOpen(false)} /> : null}
+      <Sidebar
+        user={user}
+        collapsed={sidebarCollapsed}
+        onToggle={toggleSidebar}
+        onNavigate={() => setMobileNavOpen(false)}
+      />
       <main>
-        <Topbar user={user} />
+        <Topbar user={user} onOpenMobileNav={() => setMobileNavOpen(true)} />
         <div id="saveWarn" className="warn" style={{ display: 'none' }}>Saving failed in this browser. Your latest change may not persist after reload.</div>
+        {user.must_change_password && !pwBannerDismissed && view !== 'settings' ? (
+          <div className="pw-banner" role="status">
+            <span>You are signed in with the default password. Update it in Settings to secure your account.</span>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <button type="button" className="btn primary" onClick={() => showView('settings')}>Update password</button>
+              <button type="button" className="x" aria-label="Dismiss" onClick={() => setPwBannerDismissed(true)}>×</button>
+            </div>
+          </div>
+        ) : null}
         <Greeting user={user} />
         {view === 'dashboard' ? <Dashboard user={user} /> : null}
         {view === 'apply' ? <Apply user={user} /> : null}

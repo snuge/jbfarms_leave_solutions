@@ -35,7 +35,9 @@ export const TYPE_KEYS: Record<string, string> = {
 };
 
 export function typeKeyForName(name: string): string {
-  for (const k of Object.keys(TYPE_KEYS)) if (TYPE_KEYS[k] === name) return k;
+  const lower = (name || '').trim().toLowerCase();
+  if (lower === 'study / exam leave' || lower === 'study leave' || lower === 'exam leave') return 'exam';
+  for (const k of Object.keys(TYPE_KEYS)) if (TYPE_KEYS[k].toLowerCase() === lower) return k;
   return name;
 }
 

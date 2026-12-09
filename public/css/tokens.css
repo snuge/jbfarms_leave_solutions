@@ -1,8 +1,36 @@
-/* JB Farms v12: css/tokens.css - design tokens, fonts, motion durations. */
-/* JB Farms v12: Inter is vendored (assets/vendor/inter-latin.woff2,
-   variable 100-900, SIL OFL 1.1 - see THIRD-PARTY-NOTICES.md).
-   No runtime CDN: the app works fully offline. */
+/* JB Farms: design tokens, vendored Inter font, motion. */
 @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(../assets/vendor/inter-latin.woff2) format('woff2')}
 
-:root{--teal:#1fb69e;--teal2:#17b193;--teal3:#22bfa5;--deep:#0b4d36;--deep2:#0e4d38;--jb:#2f9e1f;--jb2:#6ac81e;--lime:#e9f4cd;--lime2:#eef4d9;--lime3:#e8f3cf;--ink:#1c2a24;--mut:#66766e;--mut2:#8a9a91;--red:#f04438;--amber:#f59e0b;--line:#e5ede7;--card:#fff;--focus:#0f766e;--teal-900:#134e4a;--teal-700:#0f766e;--teal-800:#115e59;--lime-accent:#a3e635;--surface:#ffffff;--canvas:#f7f8f7}
-:root{--dur-fast:150ms;--dur-base:250ms;--dur-slow:400ms;--ease:cubic-bezier(.22,.8,.3,1)}
+:root{
+  --deep:#046a38;
+  --deep2:#03532c;
+  --teal:#0f766e;
+  --teal2:#159a7d;
+  --teal3:#1fb69e;
+  --teal-900:#134e4a;
+  --teal-700:#046a38;
+  --teal-800:#065f35;
+  --jb:#80c324;
+  --jb2:#6ab318;
+  --lime:#edf6e5;
+  --lime2:#eef6e8;
+  --lime3:#e4f2d8;
+  --lime-accent:#80c324;
+  --ink:#111f18;
+  --mut:#52645b;
+  --mut2:#7b8c83;
+  --red:#dc2626;
+  --amber:#d97706;
+  --line:#e4ece7;
+  --card:#ffffff;
+  --surface:#ffffff;
+  --canvas:#f4f7f5;
+  --focus:#046a38;
+  --shadow-sm:0 1px 2px rgba(11,45,28,.04),0 2px 6px rgba(11,45,28,.03);
+  --shadow-md:0 4px 16px rgba(11,45,28,.07),0 1px 3px rgba(11,45,28,.04);
+  --shadow-lg:0 18px 44px rgba(11,45,28,.16),0 4px 12px rgba(11,45,28,.06);
+  --dur-fast:150ms;
+  --dur-base:240ms;
+  --dur-slow:360ms;
+  --ease:cubic-bezier(.22,.8,.3,1);
+}

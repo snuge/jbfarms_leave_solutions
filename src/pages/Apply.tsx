@@ -92,9 +92,11 @@ export function Apply({ user }: { user: User }) {
             <label className="f">Supporting document (PDF/JPG/PNG, max 2 MB)
               <input type="file" name="doc" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             </label>
-            <label className="f"><span><span className="stepbadge">1</span> Start date</span><input required type="date" name="start" value={start} onChange={(e) => setStart(e.target.value)} /></label>
-            <label className="f"><span><span className="stepbadge">2</span> Number of days</span><input required type="number" name="days" min={1} max={60} placeholder="e.g. 3 or 5" value={days} onChange={(e) => setDays(e.target.value)} /></label>
-            <label className="f"><span><span className="stepbadge">3</span> End date (automatic)</span><input type="date" name="end" readOnly className="ro" aria-readOnly tabIndex={-1} value={end} /></label>
+            <div className="form-grid-3" style={{ gridColumn: '1/-1' }}>
+              <label className="f"><span><span className="stepbadge">1</span> Start date</span><input required type="date" name="start" value={start} onChange={(e) => setStart(e.target.value)} /></label>
+              <label className="f"><span><span className="stepbadge">2</span> Number of days</span><input required type="number" name="days" min={1} max={60} placeholder="e.g. 3 or 5" value={days} onChange={(e) => setDays(e.target.value)} /></label>
+              <label className="f"><span><span className="stepbadge">3</span> End date (automatic)</span><input type="date" name="end" readOnly className="ro" aria-readonly="true" tabIndex={-1} value={end} /></label>
+            </div>
             <label className="f" style={{ gridColumn: '1/-1' }}>Reason<textarea required name="reason" placeholder="e.g. Family trip" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           </div>
           <p className="muted" id="applyPreview" style={{ marginTop: 12 }}>

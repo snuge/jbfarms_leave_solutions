@@ -8,12 +8,13 @@ function useInstallReady(set: (v: boolean) => void) {
   }, [set]);
 }
 import type { User } from '../types';
-import { fmt, hashPassword, initials } from '../lib/core';
+import { fmt, hashPassword } from '../lib/core';
 import { csvAudit, getDb, saveDb, useDb, userById, verifyLedger } from '../lib/db';
 import { consumeInstallEvent, promptInstall } from '../lib/install';
 import { currentPush, disablePush, enablePush, pushSupported } from '../lib/push';
 import { useSession } from '../state/session';
 import { useUI } from '../state/ui';
+import { Avatar } from '../components/Avatar';
 
 export function Settings({ user }: { user: User }) {
   return (
@@ -41,24 +42,105 @@ export function Settings({ user }: { user: User }) {
   );
 }
 
+function resizePhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image'));
+      img.onload = () => {
+        const size = 180;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result || ''));
+          return;
+        }
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function ProfileBox({ user }: { user: User }) {
   const db = useDb();
   const { toast } = useUI();
   const [cur, setCur] = useState('');
   const [nxt, setNxt] = useState('');
   const [err, setErr] = useState('');
-  void db;
+  const liveUser = db.users.find((x) => x.id === user.id) ?? user;
+
+  async function onPickPhoto(file: File | null) {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      toast('Use a JPG, PNG, or WebP image.');
+      return;
+    }
+    try {
+      const dataUrl = await resizePhoto(file);
+      const d = getDb();
+      const u = d.users.find((x) => x.id === user.id);
+      if (u) {
+        u.photo = dataUrl;
+        saveDb();
+        toast('Profile photo updated.');
+      }
+    } catch {
+      toast('Could not load that image.');
+    }
+  }
+
   return (
     <>
       <div id="profileBox" style={{ marginTop: 12 }}>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <div className="avatar" style={{ width: 48, height: 48, fontSize: 16 }}>{initials(user.name)}</div>
-          <div>
-            <strong>{user.name}</strong><br />
-            <span className="muted">{user.title} • {user.dept} • {user.reg_number || ''}</span><br />
-            <span className="chip">{user.role}</span>{' '}
-            <span className="muted">Supervisor: {userById(user.supervisorId)?.name || 'HR (none assigned)'}</span>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Avatar name={liveUser.name} photo={liveUser.photo} size={56} fontSize={18} />
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <strong>{liveUser.name}</strong><br />
+            <span className="muted">{liveUser.title} • {liveUser.dept} • {liveUser.reg_number || ''}</span><br />
+            <span className="chip">{liveUser.role}</span>{' '}
+            <span className="muted">Supervisor: {userById(liveUser.supervisorId)?.name || 'HR (none assigned)'}</span>
           </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>
+          <label className="btn ghost" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            {liveUser.photo ? 'Change photo' : 'Upload photo'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                void onPickPhoto(e.target.files?.[0] ?? null);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {liveUser.photo ? (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                const d = getDb();
+                const u = d.users.find((x) => x.id === user.id);
+                if (u) {
+                  u.photo = null;
+                  saveDb();
+                  toast('Profile photo removed.');
+                }
+              }}
+            >
+              Remove photo
+            </button>
+          ) : null}
         </div>
         <form
           id="pwForm" style={{ display: 'grid', gap: 10, marginTop: 16 }}
@@ -164,7 +246,6 @@ function Toggles({ user }: { user: User }) {
         </div>
       ) : null}
       {!pushOk ? <div className="muted" style={{ fontSize: 12 }}>Push alerts need a browser with push support plus a configured server key.</div> : <div className="muted" style={{ fontSize: 12 }}>Push asks permission only when you turn it on. iPhone needs the app installed to the home screen.</div>}
-      <div className="muted" style={{ fontSize: 12 }}>Version V15</div>
     </div>
   );
 }
