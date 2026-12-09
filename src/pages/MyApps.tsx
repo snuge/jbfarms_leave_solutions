@@ -15,7 +15,7 @@ export function MyApps({ user }: { user: User }) {
   return (
     <section id="view-myapps">
       <PageHeader
-        title="My Applications"
+        title="Your Leave History"
         subtitle={`${rows.length} total application${rows.length === 1 ? '' : 's'}`}
         actions={<Button variant="primary" onClick={() => showView('apply')}>+ New application</Button>}
       />

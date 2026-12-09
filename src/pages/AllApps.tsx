@@ -13,7 +13,7 @@ export function AllApps() {
   return (
     <section id="view-allapps">
       <PageHeader
-        title="All applications"
+        title="Company Leave History"
         subtitle={`${db.leaves.length} organisation-wide leave records`}
         actions={
           <Button

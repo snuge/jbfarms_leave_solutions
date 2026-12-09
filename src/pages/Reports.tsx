@@ -59,7 +59,7 @@ export function Reports() {
   return (
     <section id="view-reports" className="flex flex-col gap-5">
       <PageHeader
-        title="Reports"
+        title="Usage & Balances"
         subtitle="Approved leave analytics and organisation balance summary"
         actions={
           <>

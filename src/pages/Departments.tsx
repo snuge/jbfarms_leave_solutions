@@ -70,7 +70,7 @@ export function Departments({ user }: { user: User }) {
   return (
     <section id="view-departments">
       <PageHeader
-        title="Organisation departments"
+        title="Units & Schedules"
         subtitle={`${db.departments.length} active departments across JB Farms`}
         actions={
           <form

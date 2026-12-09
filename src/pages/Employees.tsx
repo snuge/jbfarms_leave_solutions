@@ -1,16 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { User } from '../types';
-import { audit, entitlementFor, getDb, saveDb, useDb, userById } from '../lib/db';
+import { audit, balance, entitlementFor, getDb, saveDb, useDb, userById } from '../lib/db';
+import { eligibleTypeKeys } from '../lib/policy';
+import { typeKeyForName } from '../lib/config';
 import { Avatar } from '../components/Avatar';
 import { Badge, Button, Card, PageHeader, SELECT_CLS, StatusPill } from '../components/ui';
 import { useUI } from '../state/ui';
+
+const PAGE_SIZE = 10;
 
 export function Employees({ user }: { user: User }) {
   const db = useDb();
   const { setModal, toast } = useUI();
   const [q, setQ] = useState('');
   const [deptF, setDeptF] = useState('');
-  const [mode, setMode] = useState<'grid' | 'table'>('grid');
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   function setTier(uid: number, days: number) {
     const d = getDb();
@@ -43,19 +49,44 @@ export function Employees({ user }: { user: User }) {
     (!qq || `${u.name} ${u.email} ${u.title} ${u.dept} ${u.reg_number || ''}`.toLowerCase().includes(qq)),
   );
 
+  // Reset simulated infinite scroll window whenever search/department changes
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [q, deptF]);
+
+  const shown = list.slice(0, visibleCount);
+  const hasMore = visibleCount < list.length;
+
+  // Simulated infinite scroll: unlock next 10 automatically as the user scrolls near the bottom
+  useEffect(() => {
+    if (!hasMore) return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(list.length, prev + PAGE_SIZE));
+        }
+      },
+      { rootMargin: '120px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [hasMore, list.length, visibleCount]);
+
   return (
     <section id="view-employees">
       <PageHeader
-        title="Staff directory"
-        subtitle={`${list.length} of ${db.users.length} staff shown`}
+        title="Staff Roster"
+        subtitle={`Showing ${shown.length} of ${list.length} employees · Click any row to inspect details`}
         actions={
           <>
             <label className="flex items-center gap-2 rounded-xl border border-emerald-950/12 dark:border-white/10 bg-white dark:bg-[#171c1a] px-3 py-1.5 text-gray-400">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               <input
                 type="search"
-                placeholder="Search staff..."
-                className="bg-transparent border-0 outline-none text-xs text-gray-900 dark:text-gray-100 w-36"
+                placeholder="Search name, reg no..."
+                className="bg-transparent border-0 outline-none text-xs text-gray-900 dark:text-gray-100 w-40"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -64,163 +95,214 @@ export function Employees({ user }: { user: User }) {
               <option value="">All departments</option>
               {db.departments.map((d) => <option key={d}>{d}</option>)}
             </select>
-            <div className="inline-flex rounded-xl border border-emerald-950/12 dark:border-white/10 bg-white/70 dark:bg-white/[0.04] p-0.5">
-              <button
-                type="button"
-                onClick={() => setMode('grid')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${mode === 'grid' ? 'bg-[#046a38] text-white shadow-xs' : 'text-gray-500 dark:text-zinc-400'}`}
-              >
-                Cards
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('table')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${mode === 'table' ? 'bg-[#046a38] text-white shadow-xs' : 'text-gray-500 dark:text-zinc-400'}`}
-              >
-                List
-              </button>
-            </div>
             <Button variant="ghost" onClick={() => setModal({ name: 'import' })}>Import</Button>
             <Button variant="primary" onClick={() => setModal({ name: 'emp', id: null })}>+ Add employee</Button>
           </>
         }
       />
 
-      {mode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5" id="empTbody">
-          {list.map((u) => {
+      <Card className="p-0! overflow-hidden">
+        {/* Column headers */}
+        <div className="grid grid-cols-[28px_minmax(190px,1.7fr)_110px_96px_115px_88px_72px] items-center gap-3 px-4 py-2.5 border-b border-emerald-950/[0.08] dark:border-white/[0.08] bg-[#f6faf7] dark:bg-white/[0.02] text-[10.5px] font-semibold uppercase tracking-wider text-emerald-950/50 dark:text-zinc-400">
+          <span />
+          <span>Employee</span>
+          <span>Department</span>
+          <span>Reg No.</span>
+          <span>Annual Tier</span>
+          <span>Status</span>
+          <span className="text-right">Action</span>
+        </div>
+
+        <div id="empTbody" className="divide-y divide-emerald-950/[0.06] dark:divide-white/[0.06]">
+          {shown.map((u) => {
+            const isOpen = expandedId === u.id;
             const tier = entitlementFor(u.id, 'Annual Leave');
+            const supName = userById(u.supervisorId)?.name || 'HR / GM';
+            const eligKeys = eligibleTypeKeys(u);
+            const balTypes = db.types.filter((t) => t.active && eligKeys.includes(typeKeyForName(t.name) as never));
+
             return (
-              <Card
-                key={u.id}
-                className="flex flex-col gap-3.5 hover:border-[#046a38]/30 dark:hover:border-emerald-500/30 transition-colors"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div
-                    className="flex items-center gap-2.5 min-w-0 cursor-pointer"
-                    onClick={() => setModal({ name: 'staff', id: u.id })}
-                  >
-                    <Avatar name={u.name} photo={u.photo} size={34} fontSize={11} />
+              <div key={u.id} className={isOpen ? 'bg-[#f4f9f5]/80 dark:bg-emerald-500/[0.05]' : ''}>
+                {/* Summary Row */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setExpandedId(isOpen ? null : u.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setExpandedId(isOpen ? null : u.id);
+                    }
+                  }}
+                  className="grid grid-cols-[28px_minmax(190px,1.7fr)_110px_96px_115px_88px_72px] items-center gap-3 px-4 py-3 cursor-pointer hover:bg-[#f4f9f5] dark:hover:bg-white/[0.03] transition-colors text-xs"
+                >
+                  <span className="w-6 h-6 rounded-lg grid place-items-center text-emerald-950/45 dark:text-zinc-400">
+                    <svg
+                      className={`w-3.5 h-3.5 transition-transform duration-150 ${isOpen ? 'rotate-90 text-[#1b6546] dark:text-emerald-400' : ''}`}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M9 18l6-6-6-6" />
+                    </svg>
+                  </span>
+
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar name={u.name} photo={u.photo} size={32} fontSize={11} />
                     <div className="min-w-0">
-                      <strong className="block text-[13px] font-semibold text-gray-900 dark:text-gray-100 truncate">
-                        {u.name}
-                      </strong>
-                      <div className="text-[11px] text-emerald-950/55 dark:text-zinc-400 truncate">{u.title}</div>
+                      <div className="font-semibold text-gray-900 dark:text-gray-100 truncate">{u.name}</div>
+                      <div className="text-[11px] text-gray-400 truncate">{u.title}</div>
                     </div>
                   </div>
-                  <Badge tone={u.active ? 'green' : 'neutral'}>{u.active ? 'Active' : 'Inactive'}</Badge>
-                </div>
 
-                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 text-xs">
-                  <div>
-                    <div className="text-[10.5px] text-emerald-950/45 dark:text-zinc-500">Department</div>
-                    <div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">{u.dept}</div>
-                  </div>
-                  <div>
-                    <div className="text-[10.5px] text-emerald-950/45 dark:text-zinc-500">Reg No.</div>
-                    <div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5 tabular-nums">
-                      {u.reg_number || 'EMP-' + String(u.id).padStart(4, '0')}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10.5px] text-emerald-950/45 dark:text-zinc-500">Role</div>
-                    <div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">
-                      {u.role.replace('_', ' ')}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10.5px] text-emerald-950/45 dark:text-zinc-500">Supervisor</div>
-                    <div className="font-semibold text-gray-900 dark:text-gray-100 truncate mt-0.5">
-                      {userById(u.supervisorId)?.name || '—'}
-                    </div>
-                  </div>
-                </div>
+                  <div className="text-gray-700 dark:text-zinc-200 font-medium truncate">{u.dept}</div>
 
-                <div className="flex items-center justify-between gap-2 pt-3 border-t border-emerald-950/[0.06] dark:border-white/[0.07] mt-auto">
-                  <div
-                    className="inline-flex rounded-lg border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] p-0.5"
-                    title="Annual leave entitlement tier"
-                  >
-                    {[10, 15, 20].map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setTier(u.id, d)}
-                        className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold tabular-nums transition-colors ${
-                          tier === d
-                            ? 'bg-[#046a38] text-white dark:bg-emerald-600'
-                            : 'text-emerald-950/60 dark:text-zinc-400 hover:text-[#046a38]'
-                        }`}
-                      >
-                        {d}d
-                      </button>
-                    ))}
+                  <div className="font-mono text-[11.5px] text-gray-600 dark:text-zinc-300 tabular-nums">
+                    {u.reg_number || 'EMP-' + String(u.id).padStart(4, '0')}
                   </div>
-                  <div className="flex items-center gap-0.5">
+
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <div className="inline-flex rounded-lg border border-emerald-950/10 dark:border-white/10 bg-white dark:bg-white/[0.04] p-0.5">
+                      {[10, 15, 20].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setTier(u.id, d)}
+                          className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold tabular-nums transition-colors ${
+                            tier === d
+                              ? 'bg-[#1b6546] text-white dark:bg-emerald-600'
+                              : 'text-gray-500 dark:text-zinc-400 hover:text-[#1b6546]'
+                          }`}
+                        >
+                          {d}d
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <StatusPill status={u.active ? 'Approved' : 'Cancelled'} label={u.active ? 'Active' : 'Inactive'} />
+                  </div>
+
+                  <div className="text-right" onClick={(e) => e.stopPropagation()}>
                     <Button variant="link" size="sm" onClick={() => setModal({ name: 'emp', id: u.id })}>
                       Edit
                     </Button>
-                    <Button
-                      variant="link"
-                      size="sm"
-                      className={u.active ? 'text-gray-400! hover:text-red-600!' : 'text-[#046a38]!'}
-                      onClick={() => toggleActive(u)}
-                    >
-                      {u.active ? 'Deactivate' : 'Activate'}
-                    </Button>
                   </div>
                 </div>
-              </Card>
-            );
-          })}
-        </div>
-      ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-emerald-950/10 dark:border-white/10 text-left text-[11px] font-medium text-emerald-950/55 dark:text-zinc-400">
-                  <th className="py-2.5 px-2">Employee</th>
-                  <th className="py-2.5 px-2">Department</th>
-                  <th className="py-2.5 px-2">Role</th>
-                  <th className="py-2.5 px-2">Supervisor</th>
-                  <th className="py-2.5 px-2">Annual tier</th>
-                  <th className="py-2.5 px-2">Status</th>
-                  <th className="py-2.5 px-2 text-right" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-emerald-950/[0.06] dark:divide-white/[0.06]">
-                {list.map((u) => (
-                  <tr key={u.id} className="hover:bg-[#f4f8f5] dark:hover:bg-white/[0.03]">
-                    <td className="py-2.5 px-2">
-                      <div className="flex items-center gap-2.5">
-                        <Avatar name={u.name} photo={u.photo} size={30} fontSize={10.5} />
+
+                {/* Expanded Accordion Details Drawer */}
+                {isOpen ? (
+                  <div className="px-4 pb-4 pt-1 pl-[56px] border-t border-emerald-950/[0.05] dark:border-white/[0.05]">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 rounded-xl bg-white dark:bg-[#131816] border border-emerald-950/[0.08] dark:border-white/[0.08] p-4">
+                      {/* Profile & Org details */}
+                      <div className="lg:col-span-5 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                         <div>
-                          <div className="font-semibold text-gray-900 dark:text-gray-100">{u.name}</div>
-                          <div className="text-[11px] text-gray-400">{u.reg_number} · {u.email}</div>
+                          <div className="text-[10.5px] text-gray-400">Role</div>
+                          <div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5">{u.role.replace('_', ' ')}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10.5px] text-gray-400">Reports to</div>
+                          <div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5 truncate">{supName}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10.5px] text-gray-400">Email</div>
+                          <div className="font-medium text-gray-700 dark:text-zinc-300 mt-0.5 truncate">{u.email}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10.5px] text-gray-400">Employment</div>
+                          <div className="font-medium text-gray-700 dark:text-zinc-300 mt-0.5">
+                            {u.employmentStatus || 'Confirmed'} · {u.gender || 'Unspecified'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10.5px] text-gray-400">Date joined</div>
+                          <div className="font-medium text-gray-700 dark:text-zinc-300 mt-0.5 tabular-nums">{u.dateJoined || '—'}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10.5px] text-gray-400">Staff ID</div>
+                          <div className="font-medium text-gray-700 dark:text-zinc-300 mt-0.5 tabular-nums">{u.staffId || u.reg_number}</div>
                         </div>
                       </div>
-                    </td>
-                    <td className="py-2.5 px-2 text-gray-700 dark:text-zinc-200">{u.dept}</td>
-                    <td className="py-2.5 px-2 text-gray-600 dark:text-zinc-300">{u.role}</td>
-                    <td className="py-2.5 px-2 text-gray-600 dark:text-zinc-300">{userById(u.supervisorId)?.name || '—'}</td>
-                    <td className="py-2.5 px-2">
-                      <select className={SELECT_CLS + ' py-1!'} value={entitlementFor(u.id, 'Annual Leave')} onChange={(e) => setTier(u.id, +e.target.value)}>
-                        {[10, 15, 20].map((d) => <option key={d} value={d}>{d} days</option>)}
-                      </select>
-                    </td>
-                    <td className="py-2.5 px-2"><StatusPill status={u.active ? 'Approved' : 'Cancelled'} label={u.active ? 'Active' : 'Inactive'} /></td>
-                    <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                      <Button variant="link" size="sm" onClick={() => setModal({ name: 'emp', id: u.id })}>Edit</Button>
-                      <Button variant="link" size="sm" onClick={() => toggleActive(u)}>{u.active ? 'Deactivate' : 'Activate'}</Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+
+                      {/* Live Leave Balances */}
+                      <div className="lg:col-span-4 flex flex-col justify-center gap-2 lg:border-l lg:border-emerald-950/[0.07] dark:lg:border-white/[0.07] lg:pl-4">
+                        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-gray-400">
+                          {new Date().getFullYear()} Leave Balances
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {balTypes.slice(0, 4).map((t) => {
+                            const b = balance(u.id, t.name);
+                            const pct = b.ent ? Math.min(100, Math.round((b.remaining / b.ent) * 100)) : 0;
+                            return (
+                              <div key={t.id} className="rounded-lg bg-[#f6faf7] dark:bg-white/[0.03] px-2.5 py-1.5">
+                                <div className="flex items-center justify-between text-[11px]">
+                                  <span className="text-gray-600 dark:text-zinc-300 truncate">{t.name.replace(' Leave', '')}</span>
+                                  <strong className="text-gray-900 dark:text-gray-100 tabular-nums">{b.remaining}/{b.ent}d</strong>
+                                </div>
+                                <div className="h-1 rounded-full bg-emerald-950/10 dark:bg-white/10 mt-1 overflow-hidden">
+                                  <div className="h-full rounded-full" style={{ width: `${pct}%`, background: t.color }} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="lg:col-span-3 flex flex-col justify-center gap-2 lg:border-l lg:border-emerald-950/[0.07] dark:lg:border-white/[0.07] lg:pl-4">
+                        <Button variant="primary" size="sm" className="w-full" onClick={() => setModal({ name: 'emp', id: u.id })}>
+                          Edit Profile
+                        </Button>
+                        <Button variant="ghost" size="sm" className="w-full" onClick={() => setModal({ name: 'newLeave', userId: u.id })}>
+                          Apply on Behalf
+                        </Button>
+                        <Button
+                          variant="link"
+                          size="sm"
+                          className={u.active ? 'text-red-600! hover:bg-red-50! w-full' : 'w-full'}
+                          onClick={() => toggleActive(u)}
+                        >
+                          {u.active ? 'Deactivate Account' : 'Reactivate Account'}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+
+          {!shown.length ? (
+            <div className="py-10 text-center text-xs text-gray-500">No employees match your filter.</div>
+          ) : null}
+        </div>
+
+        {/* Simulated Infinite Scroll Footer + Sentinel */}
+        <div
+          ref={sentinelRef}
+          className="px-4 py-3 border-t border-emerald-950/[0.06] dark:border-white/[0.06] bg-[#f6faf7]/70 dark:bg-white/[0.02] flex items-center justify-between text-xs text-gray-500"
+        >
+          <span>
+            Showing <strong className="text-gray-900 dark:text-gray-100 tabular-nums">{shown.length}</strong> of{' '}
+            <strong className="text-gray-900 dark:text-gray-100 tabular-nums">{list.length}</strong> employees
+          </span>
+          {hasMore ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setVisibleCount((prev) => Math.min(list.length, prev + PAGE_SIZE))}
+            >
+              Scroll or load next {Math.min(PAGE_SIZE, list.length - shown.length)} ↓
+            </Button>
+          ) : (
+            <Badge tone="green">All {list.length} loaded</Badge>
+          )}
+        </div>
+      </Card>
     </section>
   );
 }

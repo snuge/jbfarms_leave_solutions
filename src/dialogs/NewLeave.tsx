@@ -9,8 +9,10 @@ import {
 import { eligibleTypeKeys, eligibility } from '../lib/policy';
 import { validateLeave } from '../lib/workflow';
 import { Dlg, DlgHead } from '../components/Dlg';
-import { Button, INPUT_CLS, SELECT_CLS } from '../components/ui';
+import { Badge, Button, INPUT_CLS, SELECT_CLS } from '../components/ui';
 import { useUI } from '../state/ui';
+
+const DAY_PRESETS = [1, 2, 3, 5, 10];
 
 export function NewLeaveDialog({ user }: { user: User }) {
   const db = useDb();
@@ -41,6 +43,7 @@ export function NewLeaveDialog({ user }: { user: User }) {
   const wd = start && end ? workingDays(start, end, targetUser.dept) : 0;
   const back = start && end ? nextWorkday(end, targetUser.dept) : '';
   const b = balance(userId, effectiveType);
+  const afterBal = Math.max(0, b.remaining - wd);
   const tk = typeKeyForName(effectiveType);
   const elig = eligibility(targetUser, tk, usedDays(userId, 'Annual Leave', 'Approved'));
   const notice = annualNotice(start, tk);
@@ -54,8 +57,7 @@ export function NewLeaveDialog({ user }: { user: User }) {
 
   return (
     <Dlg open onClose={closeModal}>
-      <DlgHead title={edit ? 'Edit Leave Request' : 'New Leave Request'} onClose={closeModal} />
-      <p className="text-xs text-gray-500 dark:text-zinc-400 m-0 mb-4">Dates are inclusive. Duration excludes off-days and public holidays.</p>
+      <DlgHead title={edit ? 'Edit Leave Request' : 'Request Leave'} onClose={closeModal} />
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -133,55 +135,109 @@ export function NewLeaveDialog({ user }: { user: User }) {
           }
         }}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Employee
-            <select className={SELECT_CLS + ' w-full py-2.5!'} value={userId} disabled={isEmp} onChange={(e) => setUserId(+e.target.value)}>
-              {db.users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+        {!isEmp ? (
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
+            Staff member
+            <select className={SELECT_CLS + ' w-full py-2!'} value={userId} onChange={(e) => setUserId(+e.target.value)}>
+              {db.users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name} · {u.dept}</option>)}
             </select>
           </label>
-          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">Leave type
-            <select className={SELECT_CLS + ' w-full py-2.5!'} value={effectiveType} onChange={(e) => setType(e.target.value)}>
-              {eligibleTypes.map((t) => <option key={t.id}>{t.name}</option>)}
-            </select>
-          </label>
+        ) : null}
+
+        {/* Visual Leave Category Pills */}
+        <div>
+          <div className="text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1.5">Leave category</div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {eligibleTypes.map((t) => {
+              const tb = balance(userId, t.name);
+              const active = effectiveType === t.name;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setType(t.name)}
+                  className={`px-2.5 py-2 rounded-xl border text-left transition-all ${
+                    active
+                      ? 'border-[#1b6546] bg-[#edf7f1] dark:bg-emerald-500/15 ring-1 ring-[#1b6546]/20'
+                      : 'border-emerald-950/10 dark:border-white/10 hover:border-[#1b6546]/40'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">
+                    <i className="w-2 h-2 rounded-full shrink-0" style={{ background: t.color }} />
+                    <span className="truncate">{t.name.replace(' Leave', '')}</span>
+                  </div>
+                  <div className="text-[10.5px] text-gray-500 dark:text-zinc-400 mt-0.5 tabular-nums">{tb.remaining}/{tb.ent}d left</div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
-            <span className="inline-flex items-center gap-1.5"><span className="w-4 h-4 rounded-full bg-[#046a38] text-white text-[10px] font-bold grid place-items-center">1</span> Start date</span>
-            <input required type="date" className={INPUT_CLS} value={start} onChange={(e) => setStart(e.target.value)} />
-          </label>
-          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
-            <span className="inline-flex items-center gap-1.5"><span className="w-4 h-4 rounded-full bg-[#046a38] text-white text-[10px] font-bold grid place-items-center">2</span> Days</span>
-            <input required type="number" min={1} max={60} placeholder="e.g. 5" className={INPUT_CLS} value={days} onChange={(e) => setDays(e.target.value)} />
-          </label>
-          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
-            <span className="inline-flex items-center gap-1.5"><span className="w-4 h-4 rounded-full bg-gray-400 text-white text-[10px] font-bold grid place-items-center">3</span> End (auto)</span>
-            <input type="date" readOnly tabIndex={-1} className={INPUT_CLS + ' bg-gray-100! dark:bg-zinc-800! text-gray-500! cursor-not-allowed!'} value={end} />
-          </label>
+        {/* Dates + Presets */}
+        <div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="grid gap-1 text-[11px] font-semibold text-gray-600 dark:text-zinc-300">
+              Start date
+              <input required type="date" className={INPUT_CLS} value={start} onChange={(e) => setStart(e.target.value)} />
+            </label>
+            <label className="grid gap-1 text-[11px] font-semibold text-gray-600 dark:text-zinc-300">
+              Working days
+              <input required type="number" min={1} max={60} placeholder="e.g. 5" className={INPUT_CLS} value={days} onChange={(e) => setDays(e.target.value)} />
+            </label>
+            <label className="grid gap-1 text-[11px] font-semibold text-gray-600 dark:text-zinc-300">
+              End date (auto)
+              <input type="date" readOnly tabIndex={-1} className={INPUT_CLS + ' bg-[#f4f8f5]! dark:bg-white/[0.04]! text-gray-500! cursor-not-allowed!'} value={end} />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+            {DAY_PRESETS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDays(String(d))}
+                className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition-colors ${
+                  daysN === d
+                    ? 'bg-[#1b6546] text-white border-[#1b6546]'
+                    : 'text-gray-600 dark:text-zinc-300 border-emerald-950/10 dark:border-white/10 hover:border-[#1b6546]'
+                }`}
+              >
+                {d}d
+              </button>
+            ))}
+          </div>
         </div>
 
-        <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
-          Supporting document {typeObj?.docRequired ? '(required)' : '(optional)'}
-          <input type="file" accept=".pdf,.jpg,.jpeg,.png" className={INPUT_CLS + ' py-1.5! text-xs!'} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        </label>
-
-        <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
-          Reason
-          <input required placeholder="e.g. Family trip" className={INPUT_CLS} value={reason} onChange={(e) => setReason(e.target.value)} />
-        </label>
+        {/* Dropzone + Reason */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
+            Reason
+            <input required placeholder="e.g. Family trip" className={INPUT_CLS} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <div className="grid gap-1">
+            <div className="flex items-center justify-between text-xs font-semibold text-gray-700 dark:text-zinc-300">
+              <span>Attachment</span>
+              <Badge tone={typeObj?.docRequired ? 'amber' : 'neutral'}>{typeObj?.docRequired ? 'Required' : 'Optional'}</Badge>
+            </div>
+            <label className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-emerald-950/20 dark:border-white/15 bg-[#f7fbf8] dark:bg-white/[0.02] hover:border-[#1b6546] px-3 py-1.5 cursor-pointer text-xs">
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <span className="truncate text-gray-600 dark:text-zinc-300">{file ? `📎 ${file.name}` : 'Attach PDF / JPG / PNG'}</span>
+              <span className="text-[11px] font-semibold text-[#1b6546] dark:text-emerald-400 shrink-0">Browse</span>
+            </label>
+          </div>
+        </div>
 
         {start && end ? (
-          <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-900 dark:text-emerald-200">
-            Duration: <strong>{wd}d</strong> · Last day <strong>{fmt(end)}</strong> · Back <strong>{fmt(back)}</strong> · Balance: <strong>{b.remaining} remaining</strong>{extra}
+          <div className="rounded-xl bg-[#edf7f1] dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 px-3.5 py-2.5 text-xs text-emerald-950 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+            <span><strong>{wd}d</strong> · Back <strong>{fmt(back)}</strong>{extra}</span>
+            <span className="tabular-nums">Balance: <strong>{b.remaining}d → {afterBal}d</strong></span>
           </div>
         ) : null}
 
         {err ? <p className="text-xs font-medium text-red-600 m-0">{err}</p> : null}
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800">
+        <div className="flex justify-end gap-2 pt-3 border-t border-emerald-950/[0.07] dark:border-white/[0.07]">
           <Button variant="ghost" type="button" onClick={closeModal}>Cancel</Button>
-          <Button variant="primary" type="submit">Save request</Button>
+          <Button variant="primary" type="submit">{edit ? 'Save changes' : 'Submit request'}</Button>
         </div>
       </form>
     </Dlg>

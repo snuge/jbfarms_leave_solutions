@@ -17,6 +17,22 @@ function mark(text: string, q: string): string {
   return esc(text.slice(0, i)) + '<mark class="bg-amber-200 dark:bg-amber-500/30 rounded px-0.5">' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
 }
 
+const VIEW_TITLES: Record<ViewKey, string> = {
+  dashboard: 'Overview',
+  approvals: 'Approvals',
+  employees: 'Employees',
+  team: 'My Team',
+  departments: 'Departments',
+  leavetypes: 'Leave Policies',
+  holidays: 'Public Holidays',
+  allapps: 'All Requests',
+  reports: 'Reports',
+  apply: 'Request Leave',
+  myapps: 'My Requests',
+  calendar: 'Calendar',
+  settings: 'Settings',
+};
+
 export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav: () => void }) {
   const db = useDb();
   const { showView, setModal, view } = useUI();
@@ -94,7 +110,7 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
 
   const unread = db.notifications.filter((n) => n.userId === user.id && !n.read);
   const mine = db.notifications.filter((n) => n.userId === user.id).slice(-10).reverse();
-  const activeLabel = view === 'dashboard' ? 'Overview' : (nav.find((n) => n.key === view)?.label ?? 'Overview');
+  const activeLabel = VIEW_TITLES[view] ?? 'Overview';
   const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 
   return (
@@ -186,17 +202,9 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
           ) : null}
         </div>
 
-        <button
-          type="button"
-          onClick={() => showView('calendar')}
-          className="hidden xl:inline-flex items-center gap-1.5 rounded-xl border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] hover:border-[#046a38]/30 px-2.5 py-1.5 text-xs font-medium text-gray-700 dark:text-zinc-300 transition-colors"
-          title="Open Calendar"
-        >
-          <svg className="w-3.5 h-3.5 text-[#046a38] dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
-          </svg>
-          <span>{todayLabel}</span>
-        </button>
+        <span className="hidden xl:inline-flex items-center gap-1.5 rounded-xl border border-emerald-950/10 dark:border-white/10 bg-[#f4f8f5] dark:bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-gray-600 dark:text-zinc-300">
+          {todayLabel}
+        </span>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
@@ -285,7 +293,7 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
         </div>
 
         <Button variant="primary" size="sm" className="py-1.5! px-3!" onClick={() => setModal({ name: 'newLeave' })}>
-          + Apply
+          + Request
         </Button>
 
         <button
@@ -305,11 +313,26 @@ export function Topbar({ user, onOpenMobileNav }: { user: User; onOpenMobileNav:
   );
 }
 
-const GROUP_MAP: Array<{ title: string; keys: ViewKey[] }> = [
-  { title: 'Main', keys: ['dashboard', 'approvals', 'calendar'] },
-  { title: 'People & Org', keys: ['employees', 'team', 'departments', 'leavetypes', 'holidays', 'allapps', 'reports'] },
-  { title: 'Self-Service', keys: ['apply', 'myapps'] },
+interface AccordionDef {
+  id: string;
+  label: string;
+  iconKey: string;
+  keys: ViewKey[];
+}
+
+const ACCORDIONS: AccordionDef[] = [
+  { id: 'setup', label: 'Company Setup', iconKey: 'departments', keys: ['departments', 'leavetypes', 'holidays'] },
+  { id: 'ledger', label: 'Leave Ledger', iconKey: 'reports', keys: ['allapps', 'reports'] },
+  { id: 'personal', label: 'Personal Leave', iconKey: 'myapps', keys: ['apply', 'myapps'] },
 ];
+
+const SHORT_LABEL: Partial<Record<ViewKey, string>> = {
+  leavetypes: 'Leave Policies',
+  holidays: 'Public Holidays',
+  allapps: 'All Requests',
+  apply: 'Request Leave',
+  myapps: 'My Requests',
+};
 
 export function Sidebar({
   user,
@@ -325,109 +348,150 @@ export function Sidebar({
   onNavigate: () => void;
 }) {
   const { showView, setModal, view } = useUI();
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const allNav = navItemsFor(user, ICONS);
   const byKey = new Map(allNav.map((n) => [n.key, n]));
   const settingsItem = byKey.get('settings');
 
-  const sections = GROUP_MAP.map((g) => ({
-    title: g.title,
+  // Top primary items (compact, clean)
+  const topKeys: ViewKey[] = ['dashboard', 'approvals', 'employees', 'team'];
+  const topItems = topKeys.map((k) => byKey.get(k)).filter((x): x is NonNullable<typeof x> => !!x);
+
+  // Collapsible groups (only if at least 2 items exist; if only 1 item exists in a group for a role, show it flat)
+  const groupedItems = ACCORDIONS.map((g) => ({
+    ...g,
     items: g.keys.map((k) => byKey.get(k)).filter((x): x is NonNullable<typeof x> => !!x),
   })).filter((g) => g.items.length > 0);
+
+  // Calendar stays right at the bottom of main nav where it originally lived!
+  const calendarItem = byKey.get('calendar');
+
+  const toggleGroup = (id: string) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const renderItem = (n: NonNullable<ReturnType<typeof byKey.get>>, indent = false) => {
+    const active = view === n.key;
+    const label = SHORT_LABEL[n.key] ?? n.label;
+    return (
+      <button
+        key={n.key}
+        data-nav={n.key}
+        title={collapsed ? label : undefined}
+        aria-label={label}
+        onClick={() => { showView(n.key); onNavigate(); }}
+        className={`relative flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] transition-colors ${
+          collapsed ? 'justify-center px-0' : indent ? 'pl-8 pr-2.5' : 'px-2.5'
+        } ${
+          active
+            ? 'bg-white/18 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+            : 'text-emerald-50/80 hover:bg-white/10 hover:text-white font-medium'
+        }`}
+      >
+        {!indent || collapsed ? (
+          <span className={`w-4 h-4 shrink-0 [&>svg]:w-4 [&>svg]:h-4 ${active ? 'text-[#b5ef64]' : 'text-emerald-100/75'}`}>
+            <Icon svg={n.icon} />
+          </span>
+        ) : (
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${active ? 'bg-[#b5ef64]' : 'bg-emerald-100/40'}`} />
+        )}
+        {!collapsed ? <span className="truncate">{label}</span> : null}
+        {n.badge ? (
+          <span className={`${collapsed ? 'absolute top-0.5 right-1 px-1 text-[9px]' : 'ml-auto px-1.5 text-[10px]'} py-0.5 rounded-full bg-red-500 text-white font-bold leading-none`}>
+            {n.badge}
+          </span>
+        ) : null}
+      </button>
+    );
+  };
 
   return (
     <aside
       id="sidebar"
-      className={`fixed md:relative inset-y-0 left-0 z-50 flex flex-col bg-[#0e1f18] dark:bg-[#09120e] text-emerald-50/80 border-r border-white/[0.07] py-4 px-3 transition-all duration-200 ${
+      style={{ background: 'linear-gradient(180deg, #1d6b4a 0%, #15553b 100%)' }}
+      className={`fixed md:relative inset-y-0 left-0 z-50 flex flex-col text-emerald-50 border-r border-emerald-950/15 py-4 px-3 transition-all duration-200 ${
         collapsed ? 'w-[68px]' : 'w-[228px]'
       } ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
     >
-      {/* Crisp white-adapted brand lockup on dark forest-slate sidebar */}
+      {/* Crisp brand header */}
       <div
         onClick={() => { showView('dashboard'); onNavigate(); }}
-        className={`flex items-center gap-2.5 pb-4 mb-2 border-b border-white/[0.07] cursor-pointer ${collapsed ? 'justify-center' : 'px-1.5'}`}
+        className={`flex items-center gap-2.5 pb-4 mb-2.5 border-b border-white/12 cursor-pointer ${collapsed ? 'justify-center' : 'px-1.5'}`}
       >
-        <svg viewBox="0 0 140 140" fill="none" className="w-8 h-8 shrink-0" aria-hidden="true">
-          <circle cx="38" cy="22" r="11" fill="#16a34a" />
-          <path d="M38 48V101C38 118 28 126 15 126" stroke="#16a34a" strokeWidth="19" strokeLinecap="round" />
-          <path d="M70 24V119" stroke="#80c324" strokeWidth="19" strokeLinecap="round" />
-          <path d="M70 76C70 58.5 82.5 46 99.5 46C117 46 129.5 60 129.5 83C129.5 106 117 120 99.5 120C82.5 120 70 107.5 70 90" stroke="#80c324" strokeWidth="18.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <div className="w-8 h-8 rounded-lg bg-white/12 grid place-items-center shrink-0">
+          <svg viewBox="0 0 140 140" fill="none" className="w-6 h-6" aria-hidden="true">
+            <circle cx="38" cy="22" r="11" fill="#ffffff" />
+            <path d="M38 48V101C38 118 28 126 15 126" stroke="#ffffff" strokeWidth="19" strokeLinecap="round" />
+            <path d="M70 24V119" stroke="#a3e635" strokeWidth="19" strokeLinecap="round" />
+            <path d="M70 76C70 58.5 82.5 46 99.5 46C117 46 129.5 60 129.5 83C129.5 106 117 120 99.5 120C82.5 120 70 107.5 70 90" stroke="#a3e635" strokeWidth="18.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
         {!collapsed ? (
           <div className="min-w-0 leading-tight">
             <div className="text-[14px] font-bold tracking-tight text-white">JB Farms</div>
-            <div className="text-[9.5px] font-semibold tracking-[0.14em] uppercase text-[#80c324]">Limited</div>
+            <div className="text-[9.5px] font-semibold tracking-[0.14em] uppercase text-[#b5ef64]">Limited</div>
           </div>
         ) : null}
       </div>
 
-      <nav id="nav" aria-label="Main navigation" className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3.5 py-1">
-        {sections.map((sec) => (
-          <div key={sec.title} className="flex flex-col gap-0.5">
-            {!collapsed ? (
-              <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-emerald-100/35">
-                {sec.title}
-              </div>
-            ) : null}
-            {sec.items.map((n) => {
-              const active = view === n.key;
-              return (
-                <button
-                  key={n.key}
-                  data-nav={n.key}
-                  title={collapsed ? n.label : undefined}
-                  aria-label={n.label}
-                  onClick={() => { showView(n.key); onNavigate(); }}
-                  className={`relative flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] transition-colors ${
-                    collapsed ? 'justify-center px-0' : 'px-2.5'
-                  } ${
-                    active
-                      ? 'bg-white/[0.12] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'text-emerald-50/65 hover:bg-white/[0.06] hover:text-white font-medium'
-                  }`}
+      {/* Compact main nav with collapsible groups + Calendar at bottom */}
+      <nav id="nav" aria-label="Main navigation" className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1">
+        {topItems.map((n) => renderItem(n))}
+
+        {groupedItems.map((g) => {
+          // If only 1 child for this role, or sidebar is collapsed, show direct items
+          if (g.items.length === 1 || collapsed) {
+            return <div key={g.id} className="flex flex-col gap-0.5">{g.items.map((n) => renderItem(n))}</div>;
+          }
+          const hasActive = g.items.some((x) => x.key === view);
+          const isOpen = openGroups[g.id] ?? hasActive;
+          return (
+            <div key={g.id} className="flex flex-col gap-0.5">
+              <button
+                type="button"
+                onClick={() => toggleGroup(g.id)}
+                className={`flex items-center gap-2.5 h-8.5 px-2.5 rounded-xl text-[12.5px] transition-colors ${
+                  hasActive
+                    ? 'bg-white/10 text-white font-semibold'
+                    : 'text-emerald-50/80 hover:bg-white/10 hover:text-white font-medium'
+                }`}
+              >
+                <span className={`w-4 h-4 shrink-0 [&>svg]:w-4 [&>svg]:h-4 ${hasActive ? 'text-[#b5ef64]' : 'text-emerald-100/75'}`}>
+                  <Icon svg={ICONS[g.iconKey] || ''} />
+                </span>
+                <span className="truncate flex-1 text-left">{g.label}</span>
+                <svg
+                  className={`w-3.5 h-3.5 text-emerald-100/60 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  <span className={`w-4 h-4 shrink-0 [&>svg]:w-4 [&>svg]:h-4 ${active ? 'text-[#80c324]' : 'text-emerald-100/55'}`}>
-                    <Icon svg={n.icon} />
-                  </span>
-                  {!collapsed ? <span className="truncate">{n.label}</span> : null}
-                  {n.badge ? (
-                    <span className={`${collapsed ? 'absolute top-0.5 right-1 px-1 text-[9px]' : 'ml-auto px-1.5 text-[10px]'} py-0.5 rounded-full bg-red-500 text-white font-bold leading-none`}>
-                      {n.badge}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        ))}
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+              {isOpen ? (
+                <div className="flex flex-col gap-0.5 py-0.5">
+                  {g.items.map((n) => renderItem(n, true))}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+
+        {calendarItem ? renderItem(calendarItem) : null}
       </nav>
 
-      <div className="pt-3 mt-2 border-t border-white/[0.07] flex flex-col gap-1">
-        {settingsItem ? (
-          <button
-            data-nav="settings"
-            title={collapsed ? 'Settings' : undefined}
-            aria-label="Settings"
-            onClick={() => { showView('settings'); onNavigate(); }}
-            className={`flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] transition-colors ${
-              collapsed ? 'justify-center px-0' : 'px-2.5'
-            } ${
-              view === 'settings'
-                ? 'bg-white/[0.12] text-white font-semibold'
-                : 'text-emerald-50/65 hover:bg-white/[0.06] hover:text-white font-medium'
-            }`}
-          >
-            <span className={`w-4 h-4 shrink-0 [&>svg]:w-4 [&>svg]:h-4 ${view === 'settings' ? 'text-[#80c324]' : 'text-emerald-100/55'}`}>
-              <Icon svg={settingsItem.icon} />
-            </span>
-            {!collapsed ? <span>Settings</span> : null}
-          </button>
-        ) : null}
+      <div className="pt-3 mt-2 border-t border-white/12 flex flex-col gap-1">
+        {settingsItem ? renderItem(settingsItem) : null}
 
         <button
           type="button"
           onClick={onToggle}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={`hidden md:flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] text-emerald-100/55 hover:bg-white/[0.06] hover:text-white transition-colors ${
+          className={`hidden md:flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] text-emerald-50/70 hover:bg-white/10 hover:text-white transition-colors ${
             collapsed ? 'justify-center px-0' : 'px-2.5'
           }`}
         >
@@ -441,13 +505,13 @@ export function Sidebar({
           type="button"
           onClick={() => setModal({ name: 'staff', id: user.id })}
           title={collapsed ? `${user.name} (${roleDisplay(user)})` : undefined}
-          className={`flex items-center gap-2.5 rounded-xl p-1.5 mt-0.5 bg-white/[0.04] hover:bg-white/[0.09] transition-colors text-left ${collapsed ? 'justify-center' : ''}`}
+          className={`flex items-center gap-2.5 rounded-xl p-1.5 mt-0.5 bg-white/10 hover:bg-white/16 transition-colors text-left ${collapsed ? 'justify-center' : ''}`}
         >
           <Avatar name={user.name} photo={user.photo} size={30} fontSize={10.5} />
           {!collapsed ? (
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-white truncate">{user.name}</div>
-              <div className="text-[10.5px] text-emerald-100/50 truncate">{roleDisplay(user)}</div>
+              <div className="text-[10.5px] text-emerald-100/70 truncate">{roleDisplay(user)}</div>
             </div>
           ) : null}
         </button>
@@ -464,7 +528,7 @@ export function ToastHost() {
       id="toast"
       role="status"
       key={toastKey}
-      className="fixed bottom-5 right-5 z-50 rounded-xl bg-[#0e1f18] dark:bg-zinc-100 text-white dark:text-gray-900 px-4 py-2.5 text-xs font-medium shadow-xl max-w-sm border border-white/10"
+      className="fixed bottom-5 right-5 z-50 rounded-xl bg-[#15553b] text-white px-4 py-2.5 text-xs font-medium shadow-xl max-w-sm border border-white/15"
     >
       {toastMsg}
     </div>
@@ -487,7 +551,7 @@ export function Greeting({ user }: { user: User }) {
     <div
       id="greeting"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-full bg-[#0e1f18] text-white px-3.5 py-2 shadow-xl border border-white/15"
+      className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-full bg-[#15553b] text-white px-3.5 py-2 shadow-xl border border-white/15"
     >
       <Avatar name={user.name} photo={user.photo} size={24} fontSize={10} />
       <span className="text-xs font-semibold">{g}, {user.name.split(' ')[0]}</span>

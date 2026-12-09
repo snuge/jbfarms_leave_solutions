@@ -16,7 +16,7 @@ export function Holidays({ user }: { user: User }) {
   return (
     <section id="view-holidays">
       <PageHeader
-        title="Public holidays"
+        title="Non-Working Days"
         subtitle="Excluded automatically from working-day calculations"
         actions={
           <form

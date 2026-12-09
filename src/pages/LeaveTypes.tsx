@@ -43,7 +43,7 @@ export function LeaveTypes({ user }: { user: User }) {
 
   return (
     <section id="view-leavetypes">
-      <PageHeader title="Leave types" subtitle="Configure categories, entitlements, and document requirements" />
+      <PageHeader title="Entitlements & Rules" subtitle="Configure leave categories, annual caps, and document checks" />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4" id="typeList">
           {db.types.map((t) => (

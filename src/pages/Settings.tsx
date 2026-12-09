@@ -47,7 +47,7 @@ function resizePhoto(file: File): Promise<string> {
 export function Settings({ user }: { user: User }) {
   return (
     <section id="view-settings" className="flex flex-col gap-5">
-      <PageHeader title="Settings" subtitle="Profile photo, password security, alerts, and audit ledger" />
+      <PageHeader title="Account & Preferences" subtitle="Profile photo, password security, alerts, and activity ledger" />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <Card className="flex flex-col gap-5">
           <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Profile &amp; security</h2>

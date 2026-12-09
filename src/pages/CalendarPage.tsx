@@ -25,7 +25,7 @@ export function CalendarPage() {
 
   return (
     <section id="view-calendar">
-      <PageHeader title="Team Calendar" subtitle="Approved absences, public holidays, and overlap detection" />
+      <PageHeader title="Schedule & Coverage" subtitle="Approved absences, public holidays, and overlap detection" />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <Card className="lg:col-span-6">
           <MonthCal cal={cal} idp="cal2" detailId />

@@ -18,7 +18,7 @@ export function Approvals({ user }: { user: User }) {
   return (
     <section id="view-approvals">
       <PageHeader
-        title="Pending approvals"
+        title="Review Queue"
         subtitle={`${rows.length} request${rows.length === 1 ? '' : 's'} waiting for your decision`}
       />
 
