@@ -68,7 +68,7 @@ export const SEED_USERS: RawUser[] = [
 export const SEED_TYPES: LeaveType[] = [
   { id: 1, key: 'annual', name: 'Annual Leave', color: '#0b4d36', entitlement: 20, docRequired: false, active: true },
   { id: 2, key: 'sick', name: 'Sick Leave', color: '#2bbfa4', entitlement: 15, docRequired: true, active: true },
-  { id: 3, key: 'casual', name: 'Casual Leave', color: '#c9d1cb', entitlement: 5, docRequired: false, active: true },
+  { id: 3, key: 'casual', name: 'Casual Leave', color: '#d97706', entitlement: 5, docRequired: false, active: true },
   { id: 4, key: 'exam', name: 'Exam Leave', color: '#0369a1', entitlement: 10, docRequired: true, active: true },
   { id: 5, key: 'maternity', name: 'Maternity Leave', color: '#be185d', entitlement: 60, docRequired: true, active: true },
 ];

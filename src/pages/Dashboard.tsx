@@ -109,10 +109,10 @@ export function Dashboard({ user }: { user: User }) {
     .sort((a, b) => a.start.localeCompare(b.start))
     .slice(0, 4);
 
-  const pendingForMe = db.leaves
+  const allPendingForMe = db.leaves
     .filter((l) => l.status === 'Pending' && canDecide(l, user))
-    .sort((a, b) => a.submit.localeCompare(b.submit))
-    .slice(0, 5);
+    .sort((a, b) => a.submit.localeCompare(b.submit));
+  const pendingForMe = allPendingForMe.slice(0, 5);
 
   const activityTitle = isEmp
     ? 'My Leave Activity'
@@ -197,7 +197,7 @@ export function Dashboard({ user }: { user: User }) {
           <h2>Awaiting Your Decision</h2>
           <p className="muted" style={{ margin: '2px 0 0' }}>Review pending requests and act directly</p>
         </div>
-        <button type="button" className="mini" onClick={() => showView('approvals')}>View all ({pendingForMe.length}) →</button>
+        <button type="button" className="mini" onClick={() => showView('approvals')}>View all ({allPendingForMe.length}) →</button>
       </div>
       <div className="queue-list">
         {pendingForMe.map((l) => {
@@ -238,85 +238,83 @@ export function Dashboard({ user }: { user: User }) {
       <section className="dash-split">
         <div className="dash-col">
           {isEmp ? balanceCard : approverQueueCard}
-          {!isEmp ? balanceCard : null}
+          <div className="card">
+            <WeekChart week={week} setWeek={setWeek} />
+          </div>
         </div>
         <div className="dash-col">
           <div className="card">
             <MonthCal cal={cal} idp="cal" detailId />
           </div>
-        </div>
-      </section>
-
-      {/* Row 3: Weekly Insights (7 cols) + Breakdown / Upcoming (5 cols) */}
-      <section className="dash-split">
-        <div className="card">
-          <WeekChart week={week} setWeek={setWeek} />
-        </div>
-        {isEmp ? (
-          <div className="card">
-            <div className="row" style={{ marginBottom: 12 }}>
-              <h2>My Recent Applications</h2>
-              <button type="button" className="mini" onClick={() => showView('myapps')}>All applications →</button>
+          {isEmp ? (
+            <div className="card">
+              <div className="row" style={{ marginBottom: 12 }}>
+                <h2>My Recent Applications</h2>
+                <button type="button" className="mini" onClick={() => showView('myapps')}>All applications →</button>
+              </div>
+              <div className="queue-list">
+                {db.leaves.filter((l) => l.userId === user.id).slice(-4).reverse().map((l) => (
+                  <div className="qrow" key={l.id}>
+                    <div className="qinfo">
+                      <strong>{l.type}</strong>
+                      <span className="muted">{period(l)} · {workingDays(l.start, l.end, user.dept)} day(s)</span>
+                    </div>
+                    <div className="qact">
+                      <span className={'status ' + l.status}>{statusLabel(l.status)}</span>
+                      <button className="mini" onClick={() => setModal({ name: 'progress', id: l.id })}>Progress</button>
+                    </div>
+                  </div>
+                ))}
+                {!db.leaves.some((l) => l.userId === user.id) ? <p className="muted">No applications submitted yet.</p> : null}
+              </div>
             </div>
-            <div className="queue-list">
-              {db.leaves.filter((l) => l.userId === user.id).slice(-4).reverse().map((l) => (
-                <div className="qrow" key={l.id}>
-                  <div className="qinfo">
-                    <strong>{l.type}</strong>
-                    <span className="muted">{period(l)} · {workingDays(l.start, l.end, user.dept)} day(s)</span>
-                  </div>
-                  <div className="qact">
-                    <span className={'status ' + l.status}>{statusLabel(l.status)}</span>
-                    <button className="mini" onClick={() => setModal({ name: 'progress', id: l.id })}>Progress</button>
-                  </div>
+          ) : (
+            <div className="card">
+              <div className="row" style={{ marginBottom: 12 }}>
+                <h2>On Leave Today</h2>
+                <span className="chip">{on.length} active</span>
+              </div>
+              <div className="donut-split">
+                <canvas ref={donutRef} id="donut" width={148} height={148} style={{ width: 148, height: 148, flex: '0 0 148px' }} />
+                <div className="donut-legend">
+                  {db.types.filter((t) => t.active).map((t) => {
+                    const v = on.filter((l) => l.type === t.name).length;
+                    return (
+                      <div className="dleg-row" key={t.id}>
+                        <span className="dot" style={{ background: t.color }} />
+                        <span className="dleg-name">{t.name}</span>
+                        <strong>{v}</strong>
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
-              {!db.leaves.some((l) => l.userId === user.id) ? <p className="muted">No applications submitted yet.</p> : null}
-            </div>
-          </div>
-        ) : (
-          <div className="card">
-            <div className="row" style={{ marginBottom: 12 }}>
-              <h2>On Leave Today</h2>
-              <span className="chip">{on.length} active</span>
-            </div>
-            <div className="donut-split">
-              <canvas ref={donutRef} id="donut" width={148} height={148} style={{ width: 148, height: 148, flex: '0 0 148px' }} />
-              <div className="donut-legend">
-                {db.types.filter((t) => t.active).map((t) => {
-                  const v = on.filter((l) => l.type === t.name).length;
+              </div>
+              <div className="upcoming-block">
+                <div className="row" style={{ margin: '14px 0 8px' }}>
+                  <span className="section-label">Upcoming approved</span>
+                  <button className="mini" onClick={() => document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' })}>Full log</button>
+                </div>
+                {upcomingLeaves.map((l) => {
+                  const u = userById(l.userId);
                   return (
-                    <div className="dleg-row" key={t.id}>
-                      <span className="dot" style={{ background: t.color }} />
-                      <span className="dleg-name">{t.name}</span>
-                      <strong>{v}</strong>
+                    <div className="emp" key={l.id}>
+                      <Avatar name={u?.name || '?'} photo={u?.photo} size={32} fontSize={11} />
+                      <div style={{ minWidth: 0 }}>
+                        <strong>{u?.name || ''}</strong>
+                        <small><span className="et" style={{ color: 'var(--deep)' }}>{l.type}</span> <span className="muted">· {period(l)}</span></small>
+                      </div>
                     </div>
                   );
                 })}
+                {!upcomingLeaves.length ? <p className="muted">No upcoming approved leaves.</p> : null}
               </div>
             </div>
-            <div className="upcoming-block">
-              <div className="row" style={{ margin: '14px 0 8px' }}>
-                <span className="section-label">Upcoming approved</span>
-                <button className="mini" onClick={() => document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' })}>Full log</button>
-              </div>
-              {upcomingLeaves.map((l) => {
-                const u = userById(l.userId);
-                return (
-                  <div className="emp" key={l.id}>
-                    <Avatar name={u?.name || '?'} photo={u?.photo} size={32} fontSize={11} />
-                    <div style={{ minWidth: 0 }}>
-                      <strong>{u?.name || ''}</strong>
-                      <small><span className="et" style={{ color: 'var(--deep)' }}>{l.type}</span> <span className="muted">· {period(l)}</span></small>
-                    </div>
-                  </div>
-                );
-              })}
-              {!upcomingLeaves.length ? <p className="muted">No upcoming approved leaves.</p> : null}
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </section>
+
+      {/* Row 3 (Approvers / HR): Full-Width Personal Leave Balance Strip */}
+      {!isEmp ? balanceCard : null}
 
       {/* Row 4: Full-Width Activity Table */}
       <section className="card" id="activity">

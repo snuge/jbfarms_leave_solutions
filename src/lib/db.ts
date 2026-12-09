@@ -173,9 +173,15 @@ function migratePolicy(d: Db) {
     if (!t) {
       d.types.push({ id: d.types.reduce((m, x) => Math.max(m, x.id), 0) + 1, name, color: '#0b4d36', entitlement: ent, docRequired: name !== 'Annual Leave' && name !== 'Casual Leave', active: true });
       changed = true;
-    } else if (t.entitlement !== ent) {
-      t.entitlement = ent;
-      changed = true;
+    } else {
+      if (t.entitlement !== ent) {
+        t.entitlement = ent;
+        changed = true;
+      }
+      if (t.name === 'Casual Leave' && t.color.toLowerCase() === '#c9d1cb') {
+        t.color = '#d97706';
+        changed = true;
+      }
     }
   });
   const policy = Object.keys(want);
