@@ -17,8 +17,14 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
 
 export function avatarPublicUrl(photoPath: string | null | undefined): string | null {
   if (!photoPath) return null;
-  if (/^(https?:|data:)/i.test(photoPath)) return photoPath;
-  if (!supabase) return null;
-  const { data } = supabase.storage.from('avatars').getPublicUrl(photoPath);
+  const clean = photoPath.trim();
+  if (!clean) return null;
+  if (!supabase) {
+    return /^data:image\/(jpeg|png|webp);base64,/i.test(clean) ? clean : null;
+  }
+  if (/^[a-zA-Z]+:/.test(clean) || clean.includes('..') || !/^\d+\/[A-Za-z0-9._-]+$/.test(clean)) {
+    return null;
+  }
+  const { data } = supabase.storage.from('avatars').getPublicUrl(clean);
   return data?.publicUrl || null;
 }

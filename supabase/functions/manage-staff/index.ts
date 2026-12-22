@@ -9,6 +9,8 @@ const CORS = {
 const DEFAULT_STAFF_PASSWORD = Deno.env.get('DEFAULT_STAFF_PASSWORD') || 'password';
 const VALID_ROLES = new Set(['EMPLOYEE', 'SUPERVISOR', 'MANAGER', 'HR_MANAGER', 'HR_OFFICER']);
 const VALID_TIERS = new Set([10, 15, 20]);
+const VALID_GENDERS = new Set(['Female', 'Male', '']);
+const VALID_STATUSES = new Set(['Confirmed', 'Probation', 'Contract', 'Permanent']);
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -67,8 +69,19 @@ Deno.serve(async (req) => {
     }
 
     const isOrgAdmin = Boolean(actor.is_gm || actor.role === 'HR_MANAGER' || actor.role === 'HR_OFFICER');
+    const isHrMgrOrGm = Boolean(actor.is_gm || actor.role === 'HR_MANAGER');
     if (!isOrgAdmin) {
       return json({ ok: false, message: 'HR or General Manager privileges required.' }, 403);
+    }
+
+    function targetPrivilegeError(target: { id?: number; role?: string; is_gm?: boolean }): string | null {
+      if (target.is_gm && !actor.is_gm) {
+        return 'Only the General Manager can modify the General Manager account.';
+      }
+      if (!isHrMgrOrGm && (target.role === 'HR_MANAGER' || target.is_gm)) {
+        return 'HR Officers cannot modify HR Manager or General Manager accounts.';
+      }
+      return null;
     }
 
     const body = await req.json();
@@ -131,15 +144,15 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'create') {
-      const p = body.payload || {};
+      const p = body.payload ?? body ?? {};
       const name = String(p.name || '').trim();
       const email = String(p.email || '').trim().toLowerCase();
       const title = String(p.title || '').trim();
       const dept = String(p.dept || '').trim();
       const role = String(p.role || 'EMPLOYEE');
       const supervisorId = p.supervisorId ? Number(p.supervisorId) : null;
-      const gender = ['Female', 'Male', ''].includes(String(p.gender || '')) ? String(p.gender || '') : '';
-      const employmentStatus = ['Confirmed', 'Probation', 'Contract', 'Permanent'].includes(String(p.employmentStatus || ''))
+      const gender = VALID_GENDERS.has(String(p.gender || '')) ? String(p.gender || '') : '';
+      const employmentStatus = VALID_STATUSES.has(String(p.employmentStatus || ''))
         ? String(p.employmentStatus)
         : 'Confirmed';
       const dateJoined = String(p.dateJoined || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
@@ -150,6 +163,12 @@ Deno.serve(async (req) => {
       }
       if (!VALID_ROLES.has(role)) {
         return json({ ok: false, message: 'Invalid role.' }, 400);
+      }
+      if (!isHrMgrOrGm && role === 'HR_MANAGER') {
+        return json({ ok: false, message: 'Only HR Manager or General Manager can assign the HR Manager role.' }, 403);
+      }
+      if (p.isGM) {
+        return json({ ok: false, message: 'General Manager status cannot be assigned via staff creation.' }, 403);
       }
 
       const seq = await nextRegAndIds();
@@ -191,7 +210,7 @@ Deno.serve(async (req) => {
           dept,
           role,
           supervisor_id: supervisorId,
-          is_gm: Boolean(p.isGM),
+          is_gm: false,
           active: true,
           gender,
           employment_status: employmentStatus,
@@ -233,20 +252,30 @@ Deno.serve(async (req) => {
 
     if (action === 'update') {
       const id = Number(body.id);
-      const p = body.payload || {};
+      const p = body.payload ?? body ?? {};
       if (!id) return json({ ok: false, message: 'Employee id is required.' }, 400);
 
       const { data: existing, error: exErr } = await admin.from('profiles').select('*').eq('id', id).maybeSingle();
       if (exErr || !existing) return json({ ok: false, message: 'Employee not found.' }, 404);
+
+      const privErr = targetPrivilegeError(existing);
+      if (privErr) return json({ ok: false, message: privErr }, 403);
 
       const name = String(p.name ?? existing.name).trim();
       const email = String(p.email ?? existing.email).trim().toLowerCase();
       const title = String(p.title ?? existing.title).trim();
       const dept = String(p.dept ?? existing.dept).trim();
       const role = VALID_ROLES.has(String(p.role)) ? String(p.role) : existing.role;
+
+      if (id === actor.id && role !== existing.role) {
+        return json({ ok: false, message: 'You cannot change your own role.' }, 403);
+      }
+      if (!isHrMgrOrGm && role === 'HR_MANAGER' && existing.role !== 'HR_MANAGER') {
+        return json({ ok: false, message: 'Only HR Manager or General Manager can assign the HR Manager role.' }, 403);
+      }
       const supervisorId = p.supervisorId === '' || p.supervisorId === null ? null : Number(p.supervisorId ?? existing.supervisor_id);
-      const gender = ['Female', 'Male', ''].includes(String(p.gender ?? existing.gender)) ? String(p.gender ?? existing.gender) : existing.gender;
-      const employmentStatus = ['Confirmed', 'Probation', 'Contract', 'Permanent'].includes(String(p.employmentStatus ?? existing.employment_status))
+      const gender = VALID_GENDERS.has(String(p.gender ?? existing.gender)) ? String(p.gender ?? existing.gender) : existing.gender;
+      const employmentStatus = VALID_STATUSES.has(String(p.employmentStatus ?? existing.employment_status))
         ? String(p.employmentStatus ?? existing.employment_status)
         : existing.employment_status;
       const dateJoined = String(p.dateJoined ?? existing.date_joined).slice(0, 10) || existing.date_joined;
@@ -308,6 +337,8 @@ Deno.serve(async (req) => {
 
       const { data: target } = await admin.from('profiles').select('*').eq('id', id).maybeSingle();
       if (!target) return json({ ok: false, message: 'Employee not found.' }, 404);
+      const privErr = targetPrivilegeError(target);
+      if (privErr) return json({ ok: false, message: privErr }, 403);
 
       const nextActive = !target.active;
       const { error: updErr } = await admin.from('profiles').update({ active: nextActive }).eq('id', id);
@@ -336,6 +367,8 @@ Deno.serve(async (req) => {
 
       const { data: target } = await admin.from('profiles').select('*').eq('id', id).maybeSingle();
       if (!target || !target.auth_user_id) return json({ ok: false, message: 'Employee auth account not found.' }, 404);
+      const privErr = targetPrivilegeError(target);
+      if (privErr) return json({ ok: false, message: privErr }, 403);
 
       const { error: pwErr } = await admin.auth.admin.updateUserById(target.auth_user_id, {
         password: DEFAULT_STAFF_PASSWORD,
@@ -381,16 +414,48 @@ Deno.serve(async (req) => {
           continue;
         }
 
+        const rowLabel = `Row ${r.line ?? '?'}`;
         const dept = String(r.dept || '').trim();
+        const role = String(r.role || 'EMPLOYEE');
+        const gender = String(r.gender || '');
+        const employmentStatus = String(r.status || 'Confirmed');
+        const cleanName = String(r.name || '').trim();
+        const cleanTitle = String(r.title || '').trim();
+
+        if (!cleanName || !cleanTitle || !dept) {
+          rowErrors.push(`${rowLabel}: full name, job title, and department are required.`);
+          continue;
+        }
+        if (!VALID_ROLES.has(role)) {
+          rowErrors.push(`${rowLabel}: invalid role "${role}".`);
+          continue;
+        }
+        if (!isHrMgrOrGm && role === 'HR_MANAGER') {
+          rowErrors.push(`${rowLabel}: HR Officers cannot assign the HR Manager role.`);
+          continue;
+        }
+        if (!VALID_GENDERS.has(gender)) {
+          rowErrors.push(`${rowLabel}: invalid gender "${gender}".`);
+          continue;
+        }
+        if (!VALID_STATUSES.has(employmentStatus)) {
+          rowErrors.push(`${rowLabel}: invalid employment status "${employmentStatus}".`);
+          continue;
+        }
+
         if (dept && !deptSet.has(dept)) {
           if (createDept) {
-            const { error: dErr } = await admin.from('departments').insert({ name: dept, cc_title: `${dept} Manager` });
+            if (!isHrMgrOrGm) {
+              rowErrors.push(`${rowLabel}: only HR Manager or GM can create department "${dept}".`);
+              continue;
+            }
+            const { error: dErr } = await admin.from('departments').insert({ name: dept, cc_title: `${dept} Manager`, schedule: 'mon-fri' });
             if (!dErr) {
               deptSet.add(dept);
               newDepts.push(dept);
             }
           } else {
-            rowErrors.push(`Row ${r.line}: unknown department ${dept}`);
+            rowErrors.push(`${rowLabel}: unknown department ${dept}`);
             continue;
           }
         }
@@ -398,27 +463,42 @@ Deno.serve(async (req) => {
         const tier = VALID_TIERS.has(Number(r.tier)) ? Number(r.tier) : 10;
 
         if (r.action === 'update' && r.matchId) {
+          const matchId = Number(r.matchId);
+          const { data: existingTarget } = await admin.from('profiles').select('id, role, is_gm').eq('id', matchId).maybeSingle();
+          if (!existingTarget) {
+            rowErrors.push(`${rowLabel}: matched employee not found.`);
+            continue;
+          }
+          const privErr = targetPrivilegeError(existingTarget);
+          if (privErr) {
+            rowErrors.push(`${rowLabel}: ${privErr}`);
+            continue;
+          }
+          if (existingTarget.id === actor.id && role !== existingTarget.role) {
+            rowErrors.push(`${rowLabel}: you cannot change your own role.`);
+            continue;
+          }
           const { error: uErr } = await admin
             .from('profiles')
             .update({
-              name: String(r.name || '').trim(),
+              name: cleanName,
               email: String(r.email || '').trim().toLowerCase(),
-              title: String(r.title || '').trim(),
+              title: cleanTitle,
               dept,
-              role: String(r.role || 'EMPLOYEE'),
+              role,
               supervisor_id: r.supId ? Number(r.supId) : null,
-              gender: String(r.gender || ''),
-              employment_status: String(r.status || 'Confirmed'),
+              gender,
+              employment_status: employmentStatus,
               date_joined: String(r.joined || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
               annual_tier: tier,
             })
-            .eq('id', Number(r.matchId));
+            .eq('id', matchId);
           if (uErr) {
-            rowErrors.push(`Row ${r.line}: ${uErr.message}`);
+            rowErrors.push(`${rowLabel}: ${uErr.message}`);
             continue;
           }
           await admin.from('entitlements').upsert(
-            { user_id: Number(r.matchId), leave_type_name: 'Annual Leave', year, days: tier },
+            { user_id: matchId, leave_type_name: 'Annual Leave', year, days: tier },
             { onConflict: 'user_id,leave_type_name,year' },
           );
           updated++;
@@ -432,10 +512,10 @@ Deno.serve(async (req) => {
             email: authEmail,
             password: DEFAULT_STAFF_PASSWORD,
             email_confirm: true,
-            user_metadata: { reg_number: reg, name: String(r.name || '').trim() },
+            user_metadata: { reg_number: reg, name: cleanName },
           });
           if (caErr || !ca?.user) {
-            rowErrors.push(`Row ${r.line} (${reg}): ${caErr?.message || 'auth create failed'}`);
+            rowErrors.push(`${rowLabel} (${reg}): ${caErr?.message || 'auth create failed'}`);
             continue;
           }
 
@@ -446,14 +526,15 @@ Deno.serve(async (req) => {
               auth_email: authEmail,
               reg_number: reg,
               staff_id: staffId,
-              name: String(r.name || '').trim(),
+              name: cleanName,
               email,
-              title: String(r.title || '').trim(),
+              title: cleanTitle,
               dept,
-              role: String(r.role || 'EMPLOYEE'),
+              role,
               supervisor_id: r.supId ? Number(r.supId) : null,
-              gender: String(r.gender || ''),
-              employment_status: String(r.status || 'Confirmed'),
+              is_gm: false,
+              gender,
+              employment_status: employmentStatus,
               date_joined: String(r.joined || '').slice(0, 10) || new Date().toISOString().slice(0, 10),
               annual_tier: tier,
               active: true,
@@ -464,7 +545,7 @@ Deno.serve(async (req) => {
 
           if (pErr || !prof) {
             await admin.auth.admin.deleteUser(ca.user.id);
-            rowErrors.push(`Row ${r.line} (${reg}): ${pErr?.message || 'profile insert failed'}`);
+            rowErrors.push(`${rowLabel} (${reg}): ${pErr?.message || 'profile insert failed'}`);
             continue;
           }
 

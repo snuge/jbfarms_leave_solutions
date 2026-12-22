@@ -21,6 +21,7 @@ export function ImportDialog({ user }: { user: User }) {
   const [newDept, setNewDept] = useState(false);
   const [importing, setImporting] = useState(false);
   const [done, setDone] = useState('');
+  const [serverErrors, setServerErrors] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   if (modal.name !== 'import') return null;
@@ -31,6 +32,7 @@ export function ImportDialog({ user }: { user: User }) {
     setFileName('');
     setErrOnly(false);
     setDone('');
+    setServerErrors([]);
     setImporting(false);
     closeModal();
   };
@@ -164,6 +166,7 @@ export function ImportDialog({ user }: { user: User }) {
                 if (isSupabaseConfigured) {
                   setImporting(true);
                   const payloadRows = rows.filter((r) => !r.errors.length && r.action !== 'skip').map((r) => ({
+                    line: r.line,
                     action: r.action,
                     matchId: r.matchId,
                     name: r.name,
@@ -186,6 +189,7 @@ export function ImportDialog({ user }: { user: User }) {
                     updated?: number;
                     skipped?: number;
                     newDepts?: string[];
+                    errors?: string[];
                   }>({
                     action: 'bulk_import',
                     createDept: newDept,
@@ -197,8 +201,10 @@ export function ImportDialog({ user }: { user: User }) {
                     return;
                   }
                   const skippedTotal = (res.skipped || 0) + rows.filter((r) => r.action === 'skip').length;
-                  const summary = `${res.created || 0} created, ${res.updated || 0} updated, ${skippedTotal} skipped.${res.newDepts?.length ? ' New departments: ' + res.newDepts.join(', ') : ''}`;
-                  toast('Import complete.');
+                  const errs = Array.isArray(res.errors) ? res.errors : [];
+                  setServerErrors(errs);
+                  const summary = `${res.created || 0} created, ${res.updated || 0} updated, ${skippedTotal} skipped.${res.newDepts?.length ? ' New departments: ' + res.newDepts.join(', ') : ''}${errs.length ? ` ${errs.length} row error(s).` : ''}`;
+                  toast(errs.length ? `Import finished with ${errs.length} error(s).` : 'Import complete.');
                   setDone(summary);
                   setStep(3);
                   return;
@@ -223,6 +229,12 @@ export function ImportDialog({ user }: { user: User }) {
       {step === 3 ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-gray-800 dark:text-gray-100 m-0"><strong>Done.</strong> {done}</p>
+          {serverErrors.length ? (
+            <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300 max-h-40 overflow-y-auto">
+              <div className="font-semibold mb-1">Server row errors ({serverErrors.length}):</div>
+              {serverErrors.map((msg, idx) => <div key={idx}>{msg}</div>)}
+            </div>
+          ) : null}
           <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800">
             <Button
               variant="ghost"

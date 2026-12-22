@@ -56,8 +56,8 @@ export function EmpDialog({ user }: { user: User }) {
             setSaving(true);
             const res = await invokeManageStaff(
               editing
-                ? { action: 'update', id: editing.id, ...payload }
-                : { action: 'create', ...payload },
+                ? { action: 'update', id: editing.id, payload }
+                : { action: 'create', payload },
             );
             setSaving(false);
             if (!res.ok) {
@@ -132,12 +132,19 @@ export function EmpDialog({ user }: { user: User }) {
           </label>
           <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
             Role
-            <select className={SELECT_CLS + ' w-full py-2.5!'} value={role} onChange={(e) => setRole(e.target.value as User['role'])} disabled={saving}>
+            <select
+              className={SELECT_CLS + ' w-full py-2.5!'}
+              value={role}
+              onChange={(e) => setRole(e.target.value as User['role'])}
+              disabled={saving || editing?.id === user.id}
+            >
               <option value="EMPLOYEE">Employee</option>
               <option value="SUPERVISOR">Supervisor</option>
               <option value="MANAGER">Manager</option>
               <option value="HR_OFFICER">HR Officer</option>
-              <option value="HR_MANAGER">HR Manager</option>
+              {(user.role === 'HR_MANAGER' || user.isGM || editing?.role === 'HR_MANAGER') ? (
+                <option value="HR_MANAGER">HR Manager</option>
+              ) : null}
             </select>
           </label>
           <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">

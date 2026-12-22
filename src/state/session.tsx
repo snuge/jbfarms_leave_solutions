@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Role, User } from '../types';
 import { DEFAULT_PASSWORD, FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN, ROLE_LABELS } from '../lib/config';
 import { hashPassword, isValidReg, normalizeReg } from '../lib/core';
@@ -173,6 +173,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [signingIn, setSigningIn] = useState<boolean>(false);
   const [loginError, setLoginError] = useState('');
   const [greetKey, setGreetKey] = useState(0);
+  const suppressSignedInRef = useRef(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -218,6 +219,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           setAuthLoading(false);
         }
       } else if (event === 'SIGNED_IN' && session?.user?.id) {
+        if (suppressSignedInRef.current) {
+          suppressSignedInRef.current = false;
+          return;
+        }
         void bootSession(session.user.id, true);
       }
     });
@@ -263,11 +268,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           }
           authEmail = String(resolved);
         }
+        suppressSignedInRef.current = true;
         const { data: authData, error: signInErr } = await supabase.auth.signInWithPassword({
           email: authEmail,
           password: pw,
         });
         if (signInErr || !authData.user) {
+          suppressSignedInRef.current = false;
           recordAttempt(cleanKey, false);
           setLoginError('Invalid registration number, email, or password.');
           return false;
@@ -338,9 +345,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const authEmail = userData.user?.email;
         if (!authEmail) return { ok: false, message: 'Session expired. Sign in again.' };
 
-        // Verify current password before changing
+        // Verify current password without triggering a fresh-login greeting/double hydration
+        suppressSignedInRef.current = true;
         const { error: verifyErr } = await supabase.auth.signInWithPassword({ email: authEmail, password: currentPw });
-        if (verifyErr) return { ok: false, message: 'Current password is incorrect.' };
+        if (verifyErr) {
+          suppressSignedInRef.current = false;
+          return { ok: false, message: 'Current password is incorrect.' };
+        }
 
         const { error: updErr } = await supabase.auth.updateUser({ password: nextPw });
         if (updErr) return { ok: false, message: updErr.message };

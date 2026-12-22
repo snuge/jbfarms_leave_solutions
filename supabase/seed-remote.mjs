@@ -169,7 +169,11 @@ async function main() {
   await rest('departments?on_conflict=name', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: Object.entries(CC_BY_DEPT).map(([name, cc_title]) => ({ name, cc_title })),
+    body: Object.entries(CC_BY_DEPT).map(([name, cc_title]) => ({
+      name,
+      cc_title,
+      schedule: name === 'Security' ? 'mon-sat' : 'mon-fri',
+    })),
   });
 
   console.log('2/7 Seeding leave types...');
