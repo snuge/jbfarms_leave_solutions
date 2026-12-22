@@ -151,7 +151,7 @@ export function EmpDialog({ user }: { user: User }) {
           </label>
           <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
             Gender
-            <select className={SELECT_CLS + ' w-full py-2.5!'} value={gender} onChange={(e) => setGender(e.target.value)} disabled={saving}>
+            <select className={SELECT_CLS + ' w-full py-2.5!'} value={gender} onChange={(e) => setGender(e.target.value as User['gender'])} disabled={saving}>
               <option value="">Unspecified</option>
               <option value="Female">Female</option>
               <option value="Male">Male</option>
