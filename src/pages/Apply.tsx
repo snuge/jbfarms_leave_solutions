@@ -5,7 +5,7 @@ import { typeKeyForName } from '../lib/config';
 import { balance, buildChainFor, deptSchedule, leaveEnd, nextWorkday, useDb, usedDays, workingDays } from '../lib/db';
 import { eligibleLeaveTypes, eligibility } from '../lib/policy';
 import { submitLeave } from '../lib/workflow';
-import { Badge, Button, Card, INPUT_CLS } from '../components/ui';
+import { Badge, Button, Card, INPUT_CLS, SELECT_CLS } from '../components/ui';
 import { useUI } from '../state/ui';
 
 const DAY_PRESETS = [1, 2, 3, 5, 10];
@@ -18,10 +18,12 @@ export function Apply({ user }: { user: User }) {
   const [start, setStart] = useState('');
   const [days, setDays] = useState('');
   const [reason, setReason] = useState('');
+  const [reliefId, setReliefId] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const reliefCandidates = db.users.filter((u) => u.active && u.id !== user.id && u.dept === user.dept);
   const effectiveType = applyTypes.some((t) => t.name === type) ? type : (applyTypes[0]?.name ?? 'Annual Leave');
   const daysN = Math.floor(+days || 0);
   const end = start && daysN > 0 ? leaveEnd(start, daysN, user.dept) : '';
@@ -33,7 +35,7 @@ export function Apply({ user }: { user: User }) {
   const typeObj = db.types.find((x) => x.name === effectiveType);
   const tk = typeObj?.key || typeKeyForName(effectiveType);
   const elig = eligibility(user, tk, usedDays(user.id, 'Annual Leave', 'Approved', year), typeObj);
-  const note = annualNotice(start, tk);
+  const note = annualNotice(start, tk, db.settings?.policy?.annualNoticeDays);
   const chainPreview = buildChainFor(user).chain;
 
   return (
@@ -56,6 +58,7 @@ export function Apply({ user }: { user: User }) {
             start,
             end: endDate,
             reason,
+            reliefOfficerId: reliefId ? Number(reliefId) : null,
             file,
           });
           setSaving(false);
@@ -64,6 +67,7 @@ export function Apply({ user }: { user: User }) {
             return;
           }
           setReason('');
+          setReliefId('');
           setFile(null);
           toast(r.message);
           showView('myapps', r.id);
@@ -202,6 +206,25 @@ export function Apply({ user }: { user: User }) {
               </label>
             </div>
           </div>
+
+          {/* Step 4: Optional Handover / Relief Officer */}
+          {reliefCandidates.length ? (
+            <label className="grid gap-1.5 text-xs font-semibold text-gray-700 dark:text-zinc-300">
+              <span>5. Handover / relief officer <span className="font-normal text-gray-400">(optional)</span></span>
+              <select
+                name="reliefOfficerId"
+                className={SELECT_CLS + ' w-full py-2!'}
+                value={reliefId}
+                onChange={(e) => setReliefId(e.target.value)}
+                disabled={saving}
+              >
+                <option value="">None selected</option>
+                {reliefCandidates.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.title})</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
 
           {err ? <p id="applyErr" className="text-xs font-medium text-red-600 m-0">{err}</p> : null}
         </Card>

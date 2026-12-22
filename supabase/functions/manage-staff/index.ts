@@ -265,7 +265,10 @@ Deno.serve(async (req) => {
       const email = String(p.email ?? existing.email).trim().toLowerCase();
       const title = String(p.title ?? existing.title).trim();
       const dept = String(p.dept ?? existing.dept).trim();
-      const role = VALID_ROLES.has(String(p.role)) ? String(p.role) : existing.role;
+      if (p.role !== undefined && p.role !== null && String(p.role) !== '' && !VALID_ROLES.has(String(p.role))) {
+        return json({ ok: false, message: 'Invalid role.' }, 400);
+      }
+      const role = p.role !== undefined && p.role !== null && String(p.role) !== '' ? String(p.role) : existing.role;
 
       if (id === actor.id && role !== existing.role) {
         return json({ ok: false, message: 'You cannot change your own role.' }, 403);
@@ -503,7 +506,12 @@ Deno.serve(async (req) => {
           );
           updated++;
         } else {
-          const reg = normalizeReg(r.reg) || seq.nextReg();
+          const rawReg = normalizeReg(r.reg);
+          if (rawReg && !isValidReg(rawReg)) {
+            rowErrors.push(`${rowLabel}: invalid registration number "${rawReg}".`);
+            continue;
+          }
+          const reg = rawReg || seq.nextReg();
           const email = String(r.email || '').trim().toLowerCase();
           const staffId = String(r.staffId || '').trim() || seq.nextStaffId();
           const authEmail = seq.pickAuthEmail(email, reg);

@@ -44,6 +44,7 @@ export function DetailDialog({ user }: { user: User }) {
   if (!l) return null;
   const u = userById(l.userId);
   const decider = l.decidedBy ? userById(l.decidedBy) : undefined;
+  const relief = l.reliefOfficerId ? userById(l.reliefOfficerId) : undefined;
   const holder = stageApprover(l);
   const isHrOrGm = user.role === 'HR_MANAGER' || Boolean(user.isGM);
   const canStageDecide = canDecide(l, user, false);
@@ -69,6 +70,11 @@ export function DetailDialog({ user }: { user: User }) {
           <strong className="block text-[11px] text-gray-400 mb-1">Reason</strong>
           {l.reason}
         </div>
+        {relief ? (
+          <div className="text-gray-700 dark:text-zinc-200">
+            <strong>Relief officer:</strong> {whoLabel(relief)}
+          </div>
+        ) : null}
         {l.doc && canViewDoc(l, user) ? (
           <div className="flex items-center gap-2">
             <span className="text-gray-500">Document:</span>

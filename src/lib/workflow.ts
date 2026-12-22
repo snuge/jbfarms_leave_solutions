@@ -108,6 +108,7 @@ export interface SubmitInput {
   doc?: string;
   docData?: string;
   docPath?: string;
+  reliefOfficerId?: number | null;
   file?: File | null;
 }
 
@@ -138,6 +139,7 @@ export async function submitLeave(input: SubmitInput): Promise<{ ok: boolean; me
       p_reason: input.reason || '—',
       p_doc_name: docName,
       p_doc_path: docPath,
+      p_relief_officer_id: input.reliefOfficerId ?? null,
     });
     if (error) return { ok: false, message: error.message };
     const res = data as { ok: boolean; message: string; id?: number };
@@ -156,6 +158,7 @@ export async function submitLeave(input: SubmitInput): Promise<{ ok: boolean; me
     id, userId: input.userId, type: input.type, start: input.start, end: input.end,
     reason: input.reason || '—', submit: todayISO(), status: 'Pending', comment: '',
     decidedBy: null, decidedAt: null, doc: docName, docData, docPath,
+    reliefOfficerId: input.reliefOfficerId ?? null,
     createdAt: todayISO(), chain: bc.chain, stage: bc.stage, trail: bc.trail,
   };
   db.leaves.push(leave);
@@ -176,7 +179,7 @@ export async function submitLeave(input: SubmitInput): Promise<{ ok: boolean; me
 
 export async function editLeave(
   id: number,
-  v: { userId: number; type: string; start: string; end: string; reason: string; file?: File | null; existingDoc?: string },
+  v: { userId: number; type: string; start: string; end: string; reason: string; file?: File | null; existingDoc?: string; reliefOfficerId?: number | null },
   actor: User,
 ): Promise<{ ok: boolean; message: string }> {
   let docName: string | undefined;
@@ -204,6 +207,7 @@ export async function editLeave(
       p_reason: v.reason || '—',
       p_doc_name: docName ?? null,
       p_doc_path: docPath ?? null,
+      p_relief_officer_id: v.reliefOfficerId ?? null,
     });
     if (error) return { ok: false, message: error.message };
     const res = data as { ok: boolean; message: string };
@@ -222,6 +226,7 @@ export async function editLeave(
   l.start = v.start;
   l.end = v.end;
   l.reason = v.reason || '—';
+  l.reliefOfficerId = v.reliefOfficerId ?? null;
   if (docName !== undefined) {
     l.doc = docName;
     l.docPath = docPath || '';

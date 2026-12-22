@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from '../types';
-import { fmt } from '../lib/core';
+import { fmt, todayISO } from '../lib/core';
 import {
-  csvAudit, markNotificationRead, removeMyAvatar, updateMySoundPref,
-  uploadMyAvatar, useDb, userById, verifyLedgerAsync,
+  csvAudit, flushEmailOutbox, markNotificationRead, removeMyAvatar,
+  revokeDelegation, rolloverEntitlements, saveAppSettings, updateMySoundPref,
+  uploadMyAvatar, upsertDelegation, useDb, userById, verifyLedgerAsync,
 } from '../lib/db';
 import { consumeInstallEvent, promptInstall } from '../lib/install';
 import { currentPush, disablePush, enablePush, pushSupported } from '../lib/push';
 import { roleLabel, useSession, type ViewKey } from '../state/session';
 import { useUI } from '../state/ui';
 import { Avatar } from '../components/Avatar';
-import { Badge, Button, Card, INPUT_CLS, PageHeader } from '../components/ui';
+import { Badge, Button, Card, INPUT_CLS, PageHeader, SELECT_CLS } from '../components/ui';
 
 function useInstallReady(set: (v: boolean) => void) {
   useEffect(() => {
@@ -56,9 +57,12 @@ function resizePhoto(file: File): Promise<{ blob: Blob; dataUrl: string }> {
 }
 
 export function Settings({ user }: { user: User }) {
+  const isHrOrGm = user.role === 'HR_MANAGER' || Boolean(user.isGM);
+  const canDelegate = isHrOrGm || user.role === 'SUPERVISOR' || user.role === 'MANAGER';
+
   return (
     <section id="view-settings" className="flex flex-col gap-5">
-      <PageHeader title="Account & Preferences" subtitle="Profile photo, password security, alerts, and activity ledger" />
+      <PageHeader title="Account & Preferences" subtitle="Profile photo, password security, delegations, organisation policy, and activity ledger" />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <Card className="flex flex-col gap-5">
           <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Profile &amp; security</h2>
@@ -76,6 +80,21 @@ export function Settings({ user }: { user: User }) {
           </div>
         </Card>
       </div>
+
+      {canDelegate ? (
+        <div className={`grid grid-cols-1 ${isHrOrGm ? 'lg:grid-cols-2' : ''} gap-5 items-start`}>
+          <DelegationCard user={user} isHrOrGm={isHrOrGm} />
+          {isHrOrGm ? <OrgSettingsCard user={user} /> : null}
+        </div>
+      ) : null}
+
+      {isHrOrGm ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          <RolloverCard user={user} />
+          <EmailQueueCard />
+        </div>
+      ) : null}
+
       <Card>
         <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0 mb-3">Leave Activity Record</h2>
         <AuditList />
@@ -380,5 +399,400 @@ function AuditList() {
         {!rows.length ? <p className="text-xs text-gray-400 py-4 m-0">No record entries match.</p> : null}
       </div>
     </div>
+  );
+}
+
+function DelegationCard({ user, isHrOrGm }: { user: User; isHrOrGm: boolean }) {
+  const db = useDb();
+  const { toast } = useUI();
+  const [delegatorId, setDelegatorId] = useState<number>(user.id);
+  const [delegateId, setDelegateId] = useState<string>('');
+  const [startDate, setStartDate] = useState<string>(todayISO());
+  const [endDate, setEndDate] = useState<string>(todayISO());
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const approvers = db.users
+    .filter((u) => u.active && (u.isGM || u.role === 'HR_MANAGER' || u.role === 'MANAGER' || u.role === 'SUPERVISOR'))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const effectiveDelegatorId = isHrOrGm ? delegatorId : user.id;
+  const delegateChoices = db.users
+    .filter((u) => u.active && u.role !== 'HR_OFFICER' && u.id !== effectiveDelegatorId)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const activeList = (db.delegations || []).filter(
+    (d) => d.active && (isHrOrGm || d.delegatorId === user.id || d.delegateId === user.id),
+  );
+
+  async function onSave(e: FormEvent) {
+    e.preventDefault();
+    if (!delegateId) {
+      toast('Select an acting approver.');
+      return;
+    }
+    setSaving(true);
+    const res = await upsertDelegation(user, {
+      delegatorId: effectiveDelegatorId,
+      delegateId: Number(delegateId),
+      startDate,
+      endDate,
+      note: note.trim(),
+    });
+    setSaving(false);
+    toast(res.message);
+    if (res.ok) {
+      setDelegateId('');
+      setNote('');
+    }
+  }
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Acting Approver Delegation</h2>
+        <p className="text-xs text-gray-500 mt-0.5 m-0">
+          Temporarily route approval decisions to an acting colleague while an approver is away.
+        </p>
+      </div>
+
+      <form className="grid gap-3" onSubmit={(e) => void onSave(e)}>
+        {isHrOrGm ? (
+          <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+            Approver being covered
+            <select
+              className={SELECT_CLS + ' w-full py-2!'}
+              value={delegatorId}
+              disabled={saving}
+              onChange={(e) => {
+                setDelegatorId(Number(e.target.value));
+                setDelegateId('');
+              }}
+            >
+              {approvers.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({roleLabel(a.role, a.isGM)} · {a.dept})
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
+        <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+          Acting delegate
+          <select
+            required
+            className={SELECT_CLS + ' w-full py-2!'}
+            value={delegateId}
+            disabled={saving}
+            onChange={(e) => setDelegateId(e.target.value)}
+          >
+            <option value="">Select acting approver...</option>
+            {delegateChoices.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.title || roleLabel(c.role, c.isGM)} · {c.dept})
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+            Start date
+            <input type="date" required className={INPUT_CLS} value={startDate} disabled={saving} onChange={(e) => setStartDate(e.target.value)} />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+            End date
+            <input type="date" required min={startDate} className={INPUT_CLS} value={endDate} disabled={saving} onChange={(e) => setEndDate(e.target.value)} />
+          </label>
+        </div>
+
+        <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+          Note (optional)
+          <input
+            type="text"
+            className={INPUT_CLS}
+            placeholder="e.g. Covering during annual leave"
+            value={note}
+            disabled={saving}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </label>
+
+        <Button type="submit" variant="primary" disabled={saving} className="w-fit">
+          {saving ? 'Saving...' : 'Assign acting approver'}
+        </Button>
+      </form>
+
+      <div className="pt-3 border-t border-gray-100 dark:border-zinc-800 flex flex-col gap-2">
+        <div className="text-xs font-semibold text-gray-900 dark:text-gray-100">Active delegations</div>
+        {!activeList.length ? (
+          <p className="text-xs text-gray-400 m-0">No active delegations.</p>
+        ) : (
+          activeList.map((d) => {
+            const fromUser = userById(d.delegatorId);
+            const toUser = userById(d.delegateId);
+            const canRevoke = isHrOrGm || d.delegatorId === user.id;
+            return (
+              <div
+                key={d.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 dark:border-zinc-800 bg-gray-50/70 dark:bg-zinc-900 px-3 py-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold text-gray-900 dark:text-gray-100 truncate">
+                    {fromUser?.name || `#${d.delegatorId}`} → {toUser?.name || `#${d.delegateId}`}
+                  </div>
+                  <div className="text-[11px] text-gray-500">
+                    {fmt(d.startDate)} to {fmt(d.endDate)}{d.note ? ` · ${d.note}` : ''}
+                  </div>
+                </div>
+                {canRevoke ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      const res = await revokeDelegation(user, d.id);
+                      toast(res.message);
+                    }}
+                  >
+                    Revoke
+                  </Button>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function OrgSettingsCard({ user }: { user: User }) {
+  const db = useDb();
+  const { toast } = useUI();
+  const s = db.settings;
+  const [officeAddr, setOfficeAddr] = useState(s?.letter.officeAddr || '');
+  const [signName, setSignName] = useState(s?.letter.signName || '');
+  const [signTitle, setSignTitle] = useState(s?.letter.signTitle || '');
+  const [noticeDays, setNoticeDays] = useState(String(s?.policy.annualNoticeDays ?? 14));
+  const [forcePw, setForcePw] = useState(s?.policy.forcePasswordChangeOnFirstLogin !== false);
+  const [enforceElig, setEnforceElig] = useState(s?.policy.enforceEligibility !== false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!s) return;
+    setOfficeAddr(s.letter.officeAddr);
+    setSignName(s.letter.signName);
+    setSignTitle(s.letter.signTitle);
+    setNoticeDays(String(s.policy.annualNoticeDays));
+    setForcePw(s.policy.forcePasswordChangeOnFirstLogin);
+    setEnforceElig(s.policy.enforceEligibility);
+  }, [s]);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    const res = await saveAppSettings(user, {
+      officeAddr,
+      signName,
+      signTitle,
+      annualNoticeDays: Math.max(0, Math.min(90, Number(noticeDays) || 0)),
+      forcePasswordChangeOnFirstLogin: forcePw,
+      enforceEligibility: enforceElig,
+    });
+    setSaving(false);
+    toast(res.message);
+  }
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Organisation Policy &amp; Leave Letter</h2>
+        <p className="text-xs text-gray-500 mt-0.5 m-0">
+          Controls printed leave letter details and company-wide notice rules.
+        </p>
+      </div>
+      <form className="grid gap-3" onSubmit={(e) => void onSubmit(e)}>
+        <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+          Office address (printed on leave letters)
+          <input required className={INPUT_CLS} value={officeAddr} disabled={saving} onChange={(e) => setOfficeAddr(e.target.value)} />
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+            HR Signatory name
+            <input required className={INPUT_CLS} value={signName} disabled={saving} onChange={(e) => setSignName(e.target.value)} />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+            HR Signatory title
+            <input required className={INPUT_CLS} value={signTitle} disabled={saving} onChange={(e) => setSignTitle(e.target.value)} />
+          </label>
+        </div>
+        <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+          Annual leave minimum advance notice (days)
+          <input
+            type="number"
+            min={0}
+            max={90}
+            required
+            className={INPUT_CLS + ' max-w-[160px]'}
+            value={noticeDays}
+            disabled={saving}
+            onChange={(e) => setNoticeDays(e.target.value)}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-3 text-xs cursor-pointer">
+          <span className="text-gray-700 dark:text-zinc-200 font-medium">Require password change on first login</span>
+          <input
+            type="checkbox"
+            className="w-4 h-4 accent-[#046a38]"
+            checked={forcePw}
+            disabled={saving}
+            onChange={(e) => setForcePw(e.target.checked)}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-3 text-xs cursor-pointer">
+          <span className="text-gray-700 dark:text-zinc-200 font-medium">Enforce probation &amp; gender eligibility rules</span>
+          <input
+            type="checkbox"
+            className="w-4 h-4 accent-[#046a38]"
+            checked={enforceElig}
+            disabled={saving}
+            onChange={(e) => setEnforceElig(e.target.checked)}
+          />
+        </label>
+        <Button type="submit" variant="primary" disabled={saving} className="w-fit">
+          {saving ? 'Saving...' : 'Save settings'}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function RolloverCard({ user }: { user: User }) {
+  const { toast } = useUI();
+  const nextYear = new Date().getFullYear() + 1;
+  const [targetYear, setTargetYear] = useState(String(nextYear));
+  const [carryoverCap, setCarryoverCap] = useState('5');
+  const [running, setRunning] = useState(false);
+  const [lastResult, setLastResult] = useState('');
+
+  async function onRollover(e: FormEvent) {
+    e.preventDefault();
+    const yr = Number(targetYear);
+    const cap = Math.max(0, Math.min(20, Number(carryoverCap) || 0));
+    setRunning(true);
+    const res = await rolloverEntitlements(user, yr, cap);
+    setRunning(false);
+    toast(res.message);
+    if (res.ok) setLastResult(res.message);
+  }
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Year-End Entitlement Rollover</h2>
+        <p className="text-xs text-gray-500 mt-0.5 m-0">
+          Generate or refresh leave entitlements for all active staff for a target year, with optional Annual Leave carry-over.
+        </p>
+      </div>
+      <form className="grid gap-3" onSubmit={(e) => void onRollover(e)}>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+            Target year
+            <input
+              type="number"
+              min={2025}
+              max={2035}
+              required
+              className={INPUT_CLS}
+              value={targetYear}
+              disabled={running}
+              onChange={(e) => setTargetYear(e.target.value)}
+            />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-gray-600 dark:text-zinc-400">
+            Annual carry-over cap (0-20 days)
+            <input
+              type="number"
+              min={0}
+              max={20}
+              required
+              className={INPUT_CLS}
+              value={carryoverCap}
+              disabled={running}
+              onChange={(e) => setCarryoverCap(e.target.value)}
+            />
+          </label>
+        </div>
+        {lastResult ? <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium m-0">{lastResult}</p> : null}
+        <Button type="submit" variant="primary" disabled={running} className="w-fit">
+          {running ? 'Generating...' : `Generate ${targetYear} entitlements`}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function EmailQueueCard() {
+  const db = useDb();
+  const { toast } = useUI();
+  const [flushing, setFlushing] = useState(false);
+  const rows = (db.emailOutbox || []).slice(0, 12);
+  const queuedCount = (db.emailOutbox || []).filter((x) => x.status === 'queued').length;
+
+  function toneFor(status: string): 'green' | 'amber' | 'red' | 'blue' | 'neutral' {
+    if (status === 'sent') return 'green';
+    if (status === 'dry_run') return 'blue';
+    if (status === 'queued') return 'amber';
+    if (status === 'failed') return 'red';
+    return 'neutral';
+  }
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 m-0">Email Delivery Queue</h2>
+          <p className="text-xs text-gray-500 mt-0.5 m-0">
+            Leave notifications queued for email delivery ({queuedCount} pending).
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={flushing}
+          onClick={async () => {
+            setFlushing(true);
+            const res = await flushEmailOutbox();
+            setFlushing(false);
+            toast(res.message);
+          }}
+        >
+          {flushing ? 'Processing...' : 'Process queue'}
+        </Button>
+      </div>
+
+      <p className="text-[11px] text-gray-500 m-0">
+        Runs in dry-run mode until <code className="font-mono">RESEND_API_KEY</code> and <code className="font-mono">MAIL_FROM</code> are set in Supabase Edge Function secrets.
+      </p>
+
+      <div className="divide-y divide-gray-100 dark:divide-zinc-800 text-xs max-h-60 overflow-y-auto">
+        {rows.map((item) => (
+          <div key={item.id} className="py-2 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="font-semibold text-gray-900 dark:text-gray-100 truncate">{item.subject}</div>
+              <div className="text-[11px] text-gray-500 truncate">
+                {item.toEmail || '(no work email)'} · {fmt(item.createdAt)}
+              </div>
+              {item.error ? <div className="text-[11px] text-red-600 mt-0.5">{item.error}</div> : null}
+            </div>
+            <Badge tone={toneFor(item.status)}>{item.status}</Badge>
+          </div>
+        ))}
+        {!rows.length ? <p className="text-xs text-gray-400 py-3 m-0">No emails queued yet.</p> : null}
+      </div>
+    </Card>
   );
 }

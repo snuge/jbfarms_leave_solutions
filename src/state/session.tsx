@@ -3,7 +3,7 @@ import type { Role, User } from '../types';
 import { DEFAULT_PASSWORD, ENABLE_QUICK_SIGN_IN, FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN, ROLE_LABELS } from '../lib/config';
 import { hashPassword, isValidReg, normalizeReg } from '../lib/core';
 import {
-  canDecide, clearSyncedDb, getDb, hydrateFromSupabase, saveDb,
+  canDecide, clearSyncedDb, getDb, hydrateFromSupabase, isActiveDelegate, saveDb,
   startRealtimeSync, useDb, userById, userByReg,
 } from '../lib/db';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -24,8 +24,10 @@ export function navItemsFor(user: User, icons: Record<string, string>): NavItem[
   const pendingTeam = getDb().leaves.filter((l) => l.status === 'Pending' && canDecide(l, user)).length;
   const N = (key: ViewKey, label: string, icon: string, badge?: number): NavItem => ({ key, label, icon, badge });
   if (user.role === 'EMPLOYEE') {
+    const acting = isActiveDelegate(user.id) || pendingTeam > 0;
     return [
       N('dashboard', 'Dashboard', icons.dashboard),
+      ...(acting ? [N('approvals', 'Approvals', icons.check, pendingTeam)] : []),
       N('apply', 'Apply for Leave', icons.apply),
       N('myapps', 'My Applications', icons.myapps),
       N('calendar', 'Calendar', icons.cal),
@@ -96,6 +98,7 @@ export function canAccessView(user: User, view: ViewKey): boolean {
   if (user.role === 'SUPERVISOR') {
     return view === 'approvals' || view === 'team';
   }
+  if (view === 'approvals' && isActiveDelegate(user.id)) return true;
   return false;
 }
 
@@ -319,7 +322,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (supabase) {
-      await supabase.auth.signOut();
+      if (ENABLE_QUICK_SIGN_IN) {
+        await supabase.auth.signOut({ scope: 'local' });
+      } else {
+        await supabase.auth.signOut();
+      }
       clearSyncedDb();
     } else {
       try {

@@ -31,6 +31,7 @@ export function Approvals({ user }: { user: User }) {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" id="apprTbody">
           {rows.map((l) => {
             const u = userById(l.userId);
+            const relief = l.reliefOfficerId ? userById(l.reliefOfficerId) : undefined;
             const wd = workingDays(l.start, l.end, u?.dept);
             return (
               <Card key={l.id} data-detail={l.id} className="flex flex-col gap-4">
@@ -58,6 +59,7 @@ export function Approvals({ user }: { user: User }) {
 
                 <div className="flex items-center justify-between gap-2 text-[11px] text-gray-400 -mt-1.5">
                   <span>Submitted {fmt(l.submit)}</span>
+                  {relief ? <span className="truncate">Relief: <strong className="font-medium text-gray-600 dark:text-zinc-300">{relief.name}</strong></span> : null}
                 </div>
 
                 <p className="text-xs text-gray-600 dark:text-zinc-300 bg-gray-50 dark:bg-zinc-900/70 rounded-xl px-3 py-2.5 m-0 leading-relaxed">

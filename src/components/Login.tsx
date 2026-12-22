@@ -3,12 +3,12 @@ import { DEFAULT_PASSWORD, ENABLE_QUICK_SIGN_IN } from '../lib/config';
 import { useSession } from '../state/session';
 
 const QUICK_PERSONAS = [
-  { label: 'General Manager', reg: 'JB1059', name: 'Adebayo Falana' },
-  { label: 'HR Manager', reg: 'JB1001', name: 'Adaeze Okafor' },
-  { label: 'HR Officer', reg: 'JB1007', name: 'Mia Torres' },
-  { label: 'Dept Manager', reg: 'JB1009', name: 'Olumide Bakare' },
-  { label: 'Supervisor', reg: 'JB1010', name: 'Bola Adeyemi' },
-  { label: 'Employee', reg: 'JB1011', name: 'Tunde Alabi' },
+  { label: 'General Manager', reg: 'JB1059', email: 'gm@jbfarms.ng', name: 'Adebayo Falana' },
+  { label: 'HR Manager', reg: 'JB1001', email: 'hr@jbfarms.ng', name: 'Adaeze Okafor' },
+  { label: 'HR Officer', reg: 'JB1007', email: 'hr.officer1@jbfarms.ng', name: 'Mia Torres' },
+  { label: 'Dept Manager', reg: 'JB1009', email: 'mill.manager@jbfarms.ng', name: 'Olumide Bakare' },
+  { label: 'Supervisor', reg: 'JB1010', email: 'supervisor.ops@jbfarms.ng', name: 'Bola Adeyemi' },
+  { label: 'Employee', reg: 'JB1011', email: 'tunde@jbfarms.ng', name: 'Tunde Alabi' },
 ] as const;
 
 export function Login() {
@@ -18,11 +18,15 @@ export function Login() {
   const [showPw, setShowPw] = useState(false);
   const [quickReg, setQuickReg] = useState<string | null>(null);
 
-  async function handleQuickSignIn(regNum: string) {
-    setQuickReg(regNum);
-    setReg(regNum);
+  async function handleQuickSignIn(persona: (typeof QUICK_PERSONAS)[number]) {
+    setQuickReg(persona.reg);
+    setReg(persona.reg);
     setPw(DEFAULT_PASSWORD);
-    await signIn(regNum, DEFAULT_PASSWORD);
+    // Pass the persona email directly to skip the resolve_login_email RPC round trip.
+    const ok = await signIn(persona.email, DEFAULT_PASSWORD);
+    if (!ok) {
+      await signIn(persona.reg, DEFAULT_PASSWORD);
+    }
     setQuickReg(null);
   }
 
@@ -87,7 +91,7 @@ export function Login() {
                       key={p.reg}
                       type="button"
                       disabled={signingIn}
-                      onClick={() => void handleQuickSignIn(p.reg)}
+                      onClick={() => void handleQuickSignIn(p)}
                       className="text-left rounded-xl border border-[#c8dcd1] bg-white/90 hover:border-[#046a38] hover:bg-[#edf7f1] px-2.5 py-2 transition-colors disabled:opacity-60"
                     >
                       <div className="flex items-center justify-between gap-1">
