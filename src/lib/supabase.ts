@@ -5,6 +5,22 @@ const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | unde
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
+// Pre-warm DNS + TCP + TLS to the Supabase project origin before the user clicks Sign In.
+if (isSupabaseConfigured && typeof document !== 'undefined') {
+  try {
+    const origin = new URL(supabaseUrl).origin;
+    if (!document.head.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+      const link = document.createElement('link');
+      link.rel = 'preconnect';
+      link.href = origin;
+      link.crossOrigin = 'anonymous';
+      document.head.appendChild(link);
+    }
+  } catch {
+    /* ignore invalid URL */
+  }
+}
+
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {

@@ -51,8 +51,12 @@ export function isTypeEligibleForUser(
   return allowed.includes(gender);
 }
 
-export function eligibleLeaveTypes(user: Pick<User, 'gender'> | null, types: LeaveType[]): LeaveType[] {
-  return types.filter((t) => t.active && isTypeEligibleForUser(user, t));
+export function eligibleLeaveTypes(
+  user: Pick<User, 'gender'> | null,
+  types: LeaveType[],
+  enforce = ENFORCE_ELIGIBILITY,
+): LeaveType[] {
+  return types.filter((t) => t.active && (!enforce || isTypeEligibleForUser(user, t)));
 }
 
 export function eligibleTypeKeys(user: Pick<User, 'gender'> | null): PolicyKey[] {
@@ -74,8 +78,9 @@ export function eligibility(
   typeKey: string,
   annualTaken: number,
   leaveType?: Pick<LeaveType, 'key' | 'name' | 'eligibleGenders'>,
+  enforce = ENFORCE_ELIGIBILITY,
 ): { ok: boolean; reason: string; unpaid: boolean } {
-  if (!ENFORCE_ELIGIBILITY) return { ok: true, reason: '', unpaid: false };
+  if (!enforce) return { ok: true, reason: '', unpaid: false };
   if (leaveType && !isTypeEligibleForUser(user, leaveType)) {
     if (typeKey === 'maternity') {
       return { ok: false, reason: 'Maternity leave applies to female employees', unpaid: false };

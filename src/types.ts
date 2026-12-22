@@ -51,10 +51,35 @@ export interface Leave {
   doc: string;
   docData: string;
   docPath?: string;
+  reliefOfficerId?: number | null;
   createdAt: string;
   chain: string[];
   stage: number;
   trail: TrailEntry[];
+}
+
+export interface ApproverDelegation {
+  id: number;
+  delegatorId: number;
+  delegateId: number;
+  startDate: string;
+  endDate: string;
+  note: string;
+  active: boolean;
+}
+
+export interface EmailOutboxItem {
+  id: number;
+  notificationId: number | null;
+  userId: number;
+  toEmail: string;
+  subject: string;
+  body: string;
+  status: 'queued' | 'processing' | 'dry_run' | 'sent' | 'failed' | 'skipped';
+  provider: string;
+  error: string;
+  createdAt: string;
+  sentAt: string | null;
 }
 
 export interface LeaveType {
@@ -130,6 +155,8 @@ export interface Db {
   notifications: Notification[];
   audit: AuditEntry[];
   emails: Email[];
+  delegations?: ApproverDelegation[];
+  emailOutbox?: EmailOutboxItem[];
   pushSubs: Array<{ userId: number | null; endpoint: string; at: string }>;
   settings?: AppSettings;
   nextId: number;

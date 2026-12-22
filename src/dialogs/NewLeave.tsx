@@ -28,18 +28,21 @@ export function NewLeaveDialog({ user }: { user: User }) {
 
   const [userId, setUserId] = useState(preUser);
   const targetUser = userById(userId) ?? user;
-  const eligibleTypes = eligibleLeaveTypes(targetUser, db.types);
+  const enforceElig = db.settings?.policy?.enforceEligibility ?? true;
+  const eligibleTypes = eligibleLeaveTypes(targetUser, db.types, enforceElig);
 
   const [type, setType] = useState(preType ?? edit?.type ?? eligibleTypes[0]?.name ?? 'Annual Leave');
   const [start, setStart] = useState(edit?.start ?? '');
   const [days, setDays] = useState(() => (edit ? String(workingDays(edit.start, edit.end, targetUser.dept)) : ''));
   const [reason, setReason] = useState(edit?.reason ?? '');
+  const [reliefId, setReliefId] = useState(edit?.reliefOfficerId != null ? String(edit.reliefOfficerId) : '');
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
 
   if (modal.name !== 'newLeave') return null;
 
+  const reliefCandidates = db.users.filter((u) => u.active && u.id !== targetUser.id && u.dept === targetUser.dept);
   const effectiveType = eligibleTypes.some((t) => t.name === type) ? type : (eligibleTypes[0]?.name ?? 'Annual Leave');
   const daysN = Math.floor(+days || 0);
   const end = start && daysN > 0 ? leaveEnd(start, daysN, targetUser.dept) : '';
@@ -50,8 +53,8 @@ export function NewLeaveDialog({ user }: { user: User }) {
   const afterBal = Math.max(0, b.remaining - wd);
   const typeObj = db.types.find((x) => x.name === effectiveType);
   const tk = typeObj?.key || typeKeyForName(effectiveType);
-  const elig = eligibility(targetUser, tk, usedDays(userId, 'Annual Leave', 'Approved', year), typeObj);
-  const notice = annualNotice(start, tk);
+  const elig = eligibility(targetUser, tk, usedDays(userId, 'Annual Leave', 'Approved', year), typeObj, enforceElig);
+  const notice = annualNotice(start, tk, db.settings?.policy?.annualNoticeDays ?? 14);
   const canPickOtherStaff = !edit && scopedStaff.length > 1;
 
   let extra = '';
@@ -73,6 +76,7 @@ export function NewLeaveDialog({ user }: { user: User }) {
           const endDate = leaveEnd(start, daysN, targetUser.dept);
           setSaving(true);
           setErr('');
+          const parsedRelief = reliefId && reliefCandidates.some((c) => String(c.id) === reliefId) ? Number(reliefId) : null;
           const res = edit
             ? await editLeave(
                 edit.id,
@@ -84,6 +88,7 @@ export function NewLeaveDialog({ user }: { user: User }) {
                   reason,
                   file,
                   existingDoc: edit.doc,
+                  reliefOfficerId: parsedRelief,
                 },
                 user,
               )
@@ -93,6 +98,7 @@ export function NewLeaveDialog({ user }: { user: User }) {
                 start,
                 end: endDate,
                 reason,
+                reliefOfficerId: parsedRelief,
                 file,
               });
           setSaving(false);
@@ -198,6 +204,23 @@ export function NewLeaveDialog({ user }: { user: User }) {
             </label>
           </div>
         </div>
+
+        {reliefCandidates.length ? (
+          <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
+            <span>Handover / relief officer <span className="font-normal text-gray-400">(optional)</span></span>
+            <select
+              className={SELECT_CLS + ' w-full py-2!'}
+              value={reliefCandidates.some((c) => String(c.id) === reliefId) ? reliefId : ''}
+              onChange={(e) => setReliefId(e.target.value)}
+              disabled={saving}
+            >
+              <option value="">None selected</option>
+              {reliefCandidates.map((c) => (
+                <option key={c.id} value={c.id}>{c.name} ({c.title})</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
 
         {start && end ? (
           <div className="rounded-xl bg-[#edf7f1] dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 px-3.5 py-2.5 text-xs text-emerald-950 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">

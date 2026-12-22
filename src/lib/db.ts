@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import type { AuditEntry, Db, Leave, LeaveStatus, LeaveType, Notification, TrailEntry, User } from '../types';
+import type {
+  ApproverDelegation, AuditEntry, Db, EmailOutboxItem, Leave, LeaveStatus,
+  LeaveType, Notification, TrailEntry, User,
+} from '../types';
 import {
   APPROVAL_CHAIN, CC_BY_DEPT, DEFAULT_PASSWORD, FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN,
   LEGACY_STORE_KEYS, OFFICE_ADDR, SIGN_NAME, SIGN_TITLE, STORE_KEY,
@@ -64,6 +67,8 @@ function emptyDb(): Db {
     notifications: [],
     audit: [],
     emails: [],
+    delegations: [],
+    emailOutbox: [],
     pushSubs: [],
     settings: {
       letter: { officeAddr: OFFICE_ADDR, signName: SIGN_NAME, signTitle: SIGN_TITLE },
@@ -187,6 +192,7 @@ interface LeaveRow {
   decided_at: string | null;
   doc_name: string;
   doc_path: string;
+  relief_officer_id: number | null;
   chain: string[];
   stage: number;
   trail: TrailEntry[];
@@ -245,6 +251,30 @@ interface SettingRow {
   value: Record<string, unknown>;
 }
 
+interface DelegationRow {
+  id: number;
+  delegator_id: number;
+  delegate_id: number;
+  start_date: string;
+  end_date: string;
+  note: string;
+  active: boolean;
+}
+
+interface EmailOutboxRow {
+  id: number;
+  notification_id: number | null;
+  user_id: number;
+  to_email: string;
+  subject: string;
+  body: string;
+  status: EmailOutboxItem['status'];
+  provider: string;
+  error: string;
+  created_at: string;
+  sent_at: string | null;
+}
+
 function mapProfile(r: ProfileRow): User {
   return {
     id: Number(r.id),
@@ -287,6 +317,7 @@ function mapLeave(r: LeaveRow): Leave {
     doc: r.doc_name || '',
     docData: '',
     docPath: r.doc_path || '',
+    reliefOfficerId: r.relief_officer_id != null ? Number(r.relief_officer_id) : null,
     createdAt: (r.created_at || r.submit_date || '').slice(0, 10),
     chain: Array.isArray(r.chain) ? r.chain : [],
     stage: Number(r.stage) || 0,
@@ -334,52 +365,111 @@ function mapAudit(r: AuditRow): AuditEntry {
   };
 }
 
+interface BootstrapPayload {
+  departments?: DeptRow[];
+  profiles?: ProfileRow[];
+  leave_types?: LeaveTypeRow[];
+  holidays?: Array<{ date: string; name: string }>;
+  entitlements?: EntitlementRow[];
+  leaves?: LeaveRow[];
+  notifications?: NotificationRow[];
+  audit_log?: AuditRow[];
+  app_settings?: SettingRow[];
+  approver_delegations?: DelegationRow[];
+  email_outbox?: EmailOutboxRow[];
+}
+
 export async function hydrateFromSupabase(authUserId?: string): Promise<User | null> {
   if (!supabase) return null;
   if (authUserId) lastAuthUserId = authUserId;
   const targetAuthId = authUserId || lastAuthUserId;
 
-  const [
-    deptsRes,
-    profilesRes,
-    typesRes,
-    holidaysRes,
-    entRes,
-    leavesRes,
-    notifRes,
-    auditRes,
-    settingsRes,
-  ] = await Promise.all([
-    supabase.from('departments').select('name, cc_title, schedule').order('name', { ascending: true }),
-    supabase.from('profiles').select('*').order('id', { ascending: true }),
-    supabase.from('leave_types').select('*').order('id', { ascending: true }),
-    supabase.from('holidays').select('date, name').order('date', { ascending: true }),
-    supabase.from('entitlements').select('user_id, leave_type_name, year, days'),
-    supabase.from('leaves').select('*').order('id', { ascending: false }),
-    supabase.from('notifications').select('*').order('id', { ascending: true }),
-    supabase.from('audit_log').select('*').order('id', { ascending: false }).limit(200),
-    supabase.from('app_settings').select('key, value'),
-  ]);
+  let depts: DeptRow[] = [];
+  let profileRows: ProfileRow[] = [];
+  let typeRows: LeaveTypeRow[] = [];
+  let holidayRows: Array<{ date: string; name: string }> = [];
+  let entRows: EntitlementRow[] = [];
+  let leaveRows: LeaveRow[] = [];
+  let notifRows: NotificationRow[] = [];
+  let rawAuditRows: AuditRow[] = [];
+  let settingRows: SettingRow[] = [];
+  let delegationRows: DelegationRow[] = [];
+  let outboxRows: EmailOutboxRow[] = [];
 
-  const firstErr =
-    deptsRes.error ||
-    profilesRes.error ||
-    typesRes.error ||
-    holidaysRes.error ||
-    entRes.error ||
-    leavesRes.error ||
-    notifRes.error ||
-    auditRes.error ||
-    settingsRes.error;
+  // Fast path: 1 single RPC round trip returning all RLS-scoped tables as JSONB.
+  const boot = await supabase.rpc('get_portal_bootstrap_rpc');
+  if (!boot.error && boot.data && typeof boot.data === 'object') {
+    const p = boot.data as BootstrapPayload;
+    depts = p.departments || [];
+    profileRows = p.profiles || [];
+    typeRows = p.leave_types || [];
+    holidayRows = p.holidays || [];
+    entRows = p.entitlements || [];
+    leaveRows = p.leaves || [];
+    notifRows = p.notifications || [];
+    rawAuditRows = p.audit_log || [];
+    settingRows = p.app_settings || [];
+    delegationRows = p.approver_delegations || [];
+    outboxRows = p.email_outbox || [];
+  } else {
+    // Fallback path if RPC is not yet deployed on a fresh project.
+    const [
+      deptsRes,
+      profilesRes,
+      typesRes,
+      holidaysRes,
+      entRes,
+      leavesRes,
+      notifRes,
+      auditRes,
+      settingsRes,
+      delegationsRes,
+      outboxRes,
+    ] = await Promise.all([
+      supabase.from('departments').select('name, cc_title, schedule').order('name', { ascending: true }),
+      supabase.from('profiles').select('*').order('id', { ascending: true }),
+      supabase.from('leave_types').select('*').order('id', { ascending: true }),
+      supabase.from('holidays').select('date, name').order('date', { ascending: true }),
+      supabase.from('entitlements').select('user_id, leave_type_name, year, days'),
+      supabase.from('leaves').select('*').order('id', { ascending: false }),
+      supabase.from('notifications').select('*').order('id', { ascending: true }),
+      supabase.from('audit_log').select('*').order('id', { ascending: false }).limit(200),
+      supabase.from('app_settings').select('key, value'),
+      supabase.from('approver_delegations').select('*').eq('active', true).order('start_date', { ascending: true }),
+      supabase.from('email_outbox').select('*').order('id', { ascending: false }).limit(50),
+    ]);
 
-  if (firstErr) {
-    setSyncWarning(`Database sync error: ${firstErr.message}`);
-    dbHydrated = true;
-    emit();
-    return null;
+    const firstErr =
+      deptsRes.error ||
+      profilesRes.error ||
+      typesRes.error ||
+      holidaysRes.error ||
+      entRes.error ||
+      leavesRes.error ||
+      notifRes.error ||
+      auditRes.error ||
+      settingsRes.error;
+
+    if (firstErr) {
+      setSyncWarning(`Database sync error: ${firstErr.message}`);
+      dbHydrated = true;
+      emit();
+      return null;
+    }
+
+    depts = (deptsRes.data || []) as DeptRow[];
+    profileRows = (profilesRes.data || []) as ProfileRow[];
+    typeRows = (typesRes.data || []) as LeaveTypeRow[];
+    holidayRows = (holidaysRes.data || []) as Array<{ date: string; name: string }>;
+    entRows = (entRes.data || []) as EntitlementRow[];
+    leaveRows = (leavesRes.data || []) as LeaveRow[];
+    notifRows = (notifRes.data || []) as NotificationRow[];
+    rawAuditRows = (auditRes.data || []) as AuditRow[];
+    settingRows = (settingsRes.data || []) as SettingRow[];
+    delegationRows = (delegationsRes.data || []) as DelegationRow[];
+    outboxRows = (outboxRes.data || []) as EmailOutboxRow[];
   }
 
-  const depts = (deptsRes.data || []) as DeptRow[];
   const deptCc: Record<string, string> = { ...CC_BY_DEPT };
   const deptSchedules: Record<string, 'mon-fri' | 'mon-sat'> = {};
   for (const d of depts) {
@@ -387,24 +477,46 @@ export async function hydrateFromSupabase(authUserId?: string): Promise<User | n
     deptSchedules[d.name] = d.schedule === 'mon-sat' || (d.schedule == null && d.name === 'Security') ? 'mon-sat' : 'mon-fri';
   }
 
-  const users = ((profilesRes.data || []) as ProfileRow[]).map(mapProfile);
-  const types = ((typesRes.data || []) as LeaveTypeRow[]).map(mapLeaveType);
-  const holidays = ((holidaysRes.data || []) as Array<{ date: string; name: string }>).map((h) => ({
+  const users = profileRows.map(mapProfile);
+  const types = typeRows.map(mapLeaveType);
+  const holidays = holidayRows.map((h) => ({
     date: h.date.slice(0, 10),
     name: h.name,
   }));
-  const entitlements = ((entRes.data || []) as EntitlementRow[]).map((e) => ({
+  const entitlements = entRows.map((e) => ({
     userId: Number(e.user_id),
     type: e.leave_type_name,
     year: Number(e.year),
     days: Number(e.days),
   }));
-  const leaves = ((leavesRes.data || []) as LeaveRow[]).map(mapLeave);
-  const notifications = ((notifRes.data || []) as NotificationRow[]).map(mapNotification);
-  const auditRows = ((auditRes.data || []) as AuditRow[]).map(mapAudit);
+  const leaves = leaveRows.map(mapLeave);
+  const notifications = notifRows.map(mapNotification);
+  const auditRows = rawAuditRows.map(mapAudit);
+  const delegations: ApproverDelegation[] = delegationRows.map((d) => ({
+    id: Number(d.id),
+    delegatorId: Number(d.delegator_id),
+    delegateId: Number(d.delegate_id),
+    startDate: (d.start_date || '').slice(0, 10),
+    endDate: (d.end_date || '').slice(0, 10),
+    note: d.note || '',
+    active: Boolean(d.active),
+  }));
+  const emailOutbox: EmailOutboxItem[] = outboxRows.map((e) => ({
+    id: Number(e.id),
+    notificationId: e.notification_id != null ? Number(e.notification_id) : null,
+    userId: Number(e.user_id),
+    toEmail: e.to_email || '',
+    subject: e.subject || '',
+    body: e.body || '',
+    status: e.status,
+    provider: e.provider || '',
+    error: e.error || '',
+    createdAt: (e.created_at || '').slice(0, 10),
+    sentAt: e.sent_at ? e.sent_at.slice(0, 10) : null,
+  }));
 
   const settings = emptyDb().settings!;
-  for (const row of (settingsRes.data || []) as SettingRow[]) {
+  for (const row of settingRows) {
     if (row.key === 'letter_config' && row.value) {
       settings.letter = {
         officeAddr: String(row.value.office_addr || OFFICE_ADDR),
@@ -413,8 +525,9 @@ export async function hydrateFromSupabase(authUserId?: string): Promise<User | n
       };
     }
     if (row.key === 'policy_config' && row.value) {
+      const rawNotice = Number(row.value.annual_notice_days);
       settings.policy = {
-        annualNoticeDays: Number(row.value.annual_notice_days) || 14,
+        annualNoticeDays: Number.isFinite(rawNotice) ? Math.max(0, Math.min(90, Math.floor(rawNotice))) : 14,
         forcePasswordChangeOnFirstLogin: row.value.force_password_change_on_first_login !== false,
         enforceEligibility: row.value.enforce_eligibility !== false,
       };
@@ -433,6 +546,8 @@ export async function hydrateFromSupabase(authUserId?: string): Promise<User | n
     notifications,
     audit: auditRows,
     emails: [],
+    delegations,
+    emailOutbox,
     pushSubs: [],
     settings,
     nextId: 100,
@@ -471,6 +586,8 @@ export function startRealtimeSync(authUserId: string) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'holidays' }, scheduleRefresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'departments' }, scheduleRefresh)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_log' }, scheduleRefresh)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'approver_delegations' }, scheduleRefresh)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'email_outbox' }, scheduleRefresh)
     .subscribe();
 }
 
@@ -845,6 +962,169 @@ export async function verifyLedgerAsync(): Promise<{ ok: boolean; at?: number | 
   return verifyLedger();
 }
 
+export async function upsertDelegation(
+  actor: User,
+  payload: { delegatorId: number; delegateId: number; startDate: string; endDate: string; note?: string },
+): Promise<{ ok: boolean; message: string }> {
+  if (supabase) {
+    const { data, error } = await supabase.rpc('upsert_delegation_rpc', {
+      p_delegator_id: payload.delegatorId,
+      p_delegate_id: payload.delegateId,
+      p_start: payload.startDate,
+      p_end: payload.endDate,
+      p_note: payload.note || '',
+    });
+    if (error) return { ok: false, message: error.message };
+    await hydrateFromSupabase();
+    return (data as { ok: boolean; message: string }) || { ok: true, message: 'Acting approver saved.' };
+  }
+  if (payload.delegatorId === payload.delegateId) return { ok: false, message: 'You cannot delegate approvals to yourself.' };
+  const delegateUser = userById(payload.delegateId);
+  if (!delegateUser || !delegateUser.active || (!delegateUser.isGM && (delegateUser.role === 'EMPLOYEE' || delegateUser.role === 'HR_OFFICER'))) {
+    return { ok: false, message: 'Acting delegate must be an active Supervisor, Manager, HR Manager, or GM.' };
+  }
+  if (payload.endDate < payload.startDate) return { ok: false, message: 'End date must be on or after start date.' };
+  db.delegations = db.delegations || [];
+  db.delegations.forEach((d) => {
+    if (d.delegatorId === payload.delegatorId && d.active && !(payload.endDate < d.startDate || payload.startDate > d.endDate)) {
+      d.active = false;
+    }
+  });
+  const id = Math.max(0, ...db.delegations.map((d) => d.id)) + 1;
+  db.delegations.push({
+    id,
+    delegatorId: payload.delegatorId,
+    delegateId: payload.delegateId,
+    startDate: payload.startDate,
+    endDate: payload.endDate,
+    note: payload.note || '',
+    active: true,
+  });
+  audit(actor, `Delegated approvals for ${userById(payload.delegatorId)?.name || 'approver'} to ${userById(payload.delegateId)?.name || 'delegate'}`, `delegation:${id}`);
+  saveDb();
+  return { ok: true, message: 'Acting approver saved.' };
+}
+
+export async function revokeDelegation(actor: User, delegationId: number): Promise<{ ok: boolean; message: string }> {
+  if (supabase) {
+    const { data, error } = await supabase.rpc('revoke_delegation_rpc', { p_delegation_id: delegationId });
+    if (error) return { ok: false, message: error.message };
+    await hydrateFromSupabase();
+    return (data as { ok: boolean; message: string }) || { ok: true, message: 'Delegation revoked.' };
+  }
+  const d = (db.delegations || []).find((x) => x.id === delegationId);
+  if (!d) return { ok: false, message: 'Delegation not found.' };
+  d.active = false;
+  audit(actor, `Revoked acting approver delegation #${delegationId}`, `delegation:${delegationId}`);
+  saveDb();
+  return { ok: true, message: 'Delegation revoked.' };
+}
+
+export async function saveAppSettings(
+  actor: User,
+  payload: {
+    officeAddr: string;
+    signName: string;
+    signTitle: string;
+    annualNoticeDays: number;
+    forcePasswordChangeOnFirstLogin: boolean;
+    enforceEligibility: boolean;
+  },
+): Promise<{ ok: boolean; message: string }> {
+  if (supabase) {
+    const { data, error } = await supabase.rpc('hr_update_app_settings_rpc', {
+      p_office_addr: payload.officeAddr,
+      p_sign_name: payload.signName,
+      p_sign_title: payload.signTitle,
+      p_annual_notice_days: payload.annualNoticeDays,
+      p_force_password_change: payload.forcePasswordChangeOnFirstLogin,
+      p_enforce_eligibility: payload.enforceEligibility,
+    });
+    if (error) return { ok: false, message: error.message };
+    await hydrateFromSupabase();
+    return (data as { ok: boolean; message: string }) || { ok: true, message: 'Organisation settings saved.' };
+  }
+  const rawNotice = Number(payload.annualNoticeDays);
+  db.settings = {
+    letter: {
+      officeAddr: payload.officeAddr.trim(),
+      signName: payload.signName.trim(),
+      signTitle: payload.signTitle.trim(),
+    },
+    policy: {
+      annualNoticeDays: Number.isFinite(rawNotice) ? Math.max(0, Math.min(90, Math.floor(rawNotice))) : 14,
+      forcePasswordChangeOnFirstLogin: payload.forcePasswordChangeOnFirstLogin,
+      enforceEligibility: payload.enforceEligibility,
+    },
+  };
+  audit(actor, 'Updated organisation policy and leave letter settings', 'settings');
+  saveDb();
+  return { ok: true, message: 'Organisation settings saved.' };
+}
+
+export async function rolloverEntitlements(
+  actor: User,
+  targetYear: number,
+  carryoverCap = 0,
+): Promise<{ ok: boolean; message: string; profilesCount?: number; rowsUpserted?: number }> {
+  if (supabase) {
+    const { data, error } = await supabase.rpc('hr_rollover_entitlements_rpc', {
+      p_target_year: targetYear,
+      p_carryover_cap: carryoverCap,
+    });
+    if (error) return { ok: false, message: error.message };
+    await hydrateFromSupabase();
+    return (data as { ok: boolean; message: string; profilesCount?: number; rowsUpserted?: number }) || {
+      ok: true,
+      message: `Generated ${targetYear} entitlements.`,
+    };
+  }
+  const cap = Math.max(0, Math.min(20, Math.floor(carryoverCap || 0)));
+  let profilesCount = 0;
+  let rowsUpserted = 0;
+  db.users.filter((u) => u.active).forEach((u) => {
+    profilesCount++;
+    db.types.filter((t) => t.active).forEach((t) => {
+      let days = t.name === 'Annual Leave' ? u.annualTier : t.entitlement;
+      if (t.name === 'Annual Leave' && cap > 0) {
+        const prevEnt = entitlementFor(u.id, 'Annual Leave', targetYear - 1);
+        const prevUsed = usedDays(u.id, 'Annual Leave', 'Approved', targetYear - 1);
+        days += Math.min(cap, Math.max(0, prevEnt - prevUsed));
+      }
+      const existing = db.entitlements.find((e) => e.userId === u.id && e.type === t.name && e.year === targetYear);
+      if (existing) existing.days = days;
+      else db.entitlements.push({ userId: u.id, type: t.name, year: targetYear, days });
+      rowsUpserted++;
+    });
+  });
+  audit(actor, `Generated ${targetYear} entitlements for ${profilesCount} active staff (carry-over cap: ${cap}d)`, `rollover:${targetYear}`);
+  saveDb();
+  return {
+    ok: true,
+    profilesCount,
+    rowsUpserted,
+    message: `Generated ${targetYear} entitlements for ${profilesCount} active staff (${rowsUpserted} records).`,
+  };
+}
+
+export async function flushEmailOutbox(): Promise<{ ok: boolean; message: string; processed?: number }> {
+  if (!supabase) {
+    return { ok: true, message: 'Offline mode: email delivery requires Supabase.' };
+  }
+  const { data: sess } = await supabase.auth.getSession();
+  const token = sess.session?.access_token;
+  if (!token) return { ok: false, message: 'Your session expired. Sign in again.' };
+  const { data, error } = await supabase.functions.invoke('send-email', {
+    body: {},
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (error) {
+    return { ok: false, message: error.message || 'Could not process email queue.' };
+  }
+  await hydrateFromSupabase();
+  return (data as { ok: boolean; message: string; processed?: number }) || { ok: true, message: 'Email queue processed.' };
+}
+
 // --- offline migrations (only run when Supabase is not configured) ---
 
 function migrateIdentity(d: Db) {
@@ -1145,22 +1425,42 @@ export function chainForRole(role: User['role']): string[] {
   return [...(APPROVAL_CHAIN[role] ?? APPROVAL_CHAIN.EMPLOYEE)];
 }
 
+export function activeDelegationFor(delegatorId: number, onDate = todayISO()): ApproverDelegation | undefined {
+  return (db.delegations || []).find(
+    (d) => d.active && d.delegatorId === delegatorId && d.startDate <= onDate && d.endDate >= onDate,
+  );
+}
+
+export function isActiveDelegate(userId: number, onDate = todayISO()): boolean {
+  const u = userById(userId);
+  if (!u || !u.active || (!u.isGM && (u.role === 'HR_OFFICER' || u.role === 'EMPLOYEE'))) return false;
+  return (db.delegations || []).some(
+    (d) => d.active && d.delegateId === userId && d.startDate <= onDate && d.endDate >= onDate,
+  );
+}
+
 export function resolveStep(applicant: User | undefined, step: string): User | null {
   if (!applicant || !step) return null;
+  let primary: User | null = null;
   if (step === 'SUPERVISOR') {
     const s = applicant.supervisorId != null ? userById(applicant.supervisorId) : undefined;
-    return s && s.active && s.id !== applicant.id ? s : null;
+    primary = s && s.active && s.id !== applicant.id ? s : null;
+  } else if (step === 'MANAGER') {
+    primary = db.users.find((x) => x.active && x.role === 'MANAGER' && !x.isGM && x.dept === applicant.dept && x.id !== applicant.id) || null;
+  } else if (step === 'HR_MANAGER') {
+    primary = db.users.find((x) => x.active && x.role === 'HR_MANAGER' && x.id !== applicant.id) || null;
+  } else if (step === 'GM') {
+    primary = db.users.find((x) => x.active && x.isGM && x.id !== applicant.id) || null;
   }
-  if (step === 'MANAGER') {
-    return db.users.find((x) => x.active && x.role === 'MANAGER' && !x.isGM && x.dept === applicant.dept && x.id !== applicant.id) || null;
+  if (!primary) return null;
+  const del = activeDelegationFor(primary.id);
+  if (del) {
+    const acting = userById(del.delegateId);
+    if (acting && acting.active && (acting.isGM || (acting.role !== 'HR_OFFICER' && acting.role !== 'EMPLOYEE')) && acting.id !== applicant.id) {
+      return acting;
+    }
   }
-  if (step === 'HR_MANAGER') {
-    return db.users.find((x) => x.active && x.role === 'HR_MANAGER' && x.id !== applicant.id) || null;
-  }
-  if (step === 'GM') {
-    return db.users.find((x) => x.active && x.isGM && x.id !== applicant.id) || null;
-  }
-  return null;
+  return primary;
 }
 
 export function buildChainFor(applicant: { role: User['role']; supervisorId: number | null; id: number; dept?: string }) {

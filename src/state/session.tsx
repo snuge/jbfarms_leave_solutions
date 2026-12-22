@@ -319,7 +319,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (supabase) {
-      await supabase.auth.signOut();
+      if (ENABLE_QUICK_SIGN_IN) {
+        await supabase.auth.signOut({ scope: 'local' });
+      } else {
+        await supabase.auth.signOut();
+      }
       clearSyncedDb();
     } else {
       try {
