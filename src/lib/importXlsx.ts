@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { Db, User } from '../types';
-import { DEFAULT_PASSWORD } from './config';
+import { DEFAULT_PASSWORD, FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN } from './config';
 import { hashPassword, iso, normalizeReg } from './core';
 
 export interface ImportRow {
@@ -18,6 +18,7 @@ export interface ImportRow {
   gender: string;
   status: string;
   joined: string;
+  joinedRaw?: unknown;
   tier: number;
   errors: string[];
   warnings: string[];
@@ -26,7 +27,7 @@ export interface ImportRow {
 }
 
 const HEADERS: Array<[string, string]> = [
-  ['fullname', 'name'], ['email', 'email'],
+  ['fullname', 'name'], ['name', 'name'], ['email', 'email'],
   ['registrationnumber', 'reg'], ['regnumber', 'reg'], ['regno', 'reg'], ['reg', 'reg'], ['staffnumber', 'reg'],
   ['jobtitle', 'title'], ['designation', 'title'], ['title', 'title'],
   ['department', 'dept'], ['dept', 'dept'],
@@ -62,6 +63,7 @@ function parseDate(v: unknown): string | null {
     return isNaN(+d) ? null : iso(d);
   }
   const s = String(v).trim();
+  if (!s) return null;
   let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (m) {
     const dd = new Date(+m[3], +m[2] - 1, +m[1]);
@@ -98,19 +100,20 @@ export async function parseImportFile(file: File): Promise<{ rows: ImportRow[]; 
     for (let c = 0; c < head.length; c++) if (head[c]) o[head[c] as string] = line[c];
     rows.push({
       line: r + 1,
-      name: o.name as string | undefined,
-      email: o.email as string | undefined,
-      reg: (o.reg as string) ?? '',
-      title: o.title as string | undefined,
-      dept: o.dept as string | undefined,
-      role: o.role as string | undefined,
-      staffId: '',
-      supEmail: o.supEmail as string | undefined,
-      supReg: o.supReg as string | undefined,
+      name: o.name != null ? String(o.name).trim() : '',
+      email: o.email != null ? String(o.email).trim() : '',
+      reg: o.reg != null ? String(o.reg) : '',
+      title: o.title != null ? String(o.title).trim() : '',
+      dept: o.dept != null ? String(o.dept).trim() : '',
+      role: o.role != null ? String(o.role).trim() : '',
+      staffId: o.staffId != null ? String(o.staffId).trim() : '',
+      supEmail: o.supEmail != null ? String(o.supEmail).trim() : '',
+      supReg: o.supReg != null ? String(o.supReg).trim() : '',
       supId: null,
-      gender: (o.gender as string) ?? '',
-      status: (o.status as string) ?? '',
-      joined: (o.joined as string) ?? '',
+      gender: o.gender != null ? String(o.gender) : '',
+      status: o.status != null ? String(o.status) : '',
+      joined: o.joined != null ? String(o.joined) : '',
+      joinedRaw: o.joined,
       tier: Number(o.tier) || 0,
       errors: [],
       warnings: [],
@@ -133,11 +136,13 @@ export function validateRows(db: Db, rows: ImportRow[], opts: { update: boolean;
     if (m) maxNum = Math.max(maxNum, +m[1]);
   });
   let nextNum = maxNum + 1;
-  rows.forEach((r) => {
-    r.errors = [];
-    r.warnings = [];
-    r.action = 'create';
-    r.matchId = null;
+
+  return rows.map((raw) => {
+    const r: ImportRow = { ...raw, errors: [], warnings: [], action: 'create', matchId: null };
+    const cleanName = String(r.name ?? '').trim();
+    if (!cleanName) r.errors.push('Full Name is required.');
+    r.name = cleanName;
+
     let reg = normalizeReg(r.reg);
     if (!reg) {
       reg = 'JB' + nextNum++;
@@ -149,14 +154,17 @@ export function validateRows(db: Db, rows: ImportRow[], opts: { update: boolean;
     }
     if (reg) seen[reg] = true;
     r.reg = reg;
+
     const email = String(r.email ?? '').trim().toLowerCase();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) r.errors.push('Email format looks wrong.');
     r.email = email;
+
     if (!String(r.title ?? '').trim()) r.errors.push('Job Title is required.');
     if (!String(r.dept ?? '').trim()) r.errors.push('Department is required.');
     const rk = roleKey(r.role);
     if (!rk) r.errors.push('Role must be Employee, Supervisor, Manager, HR Officer or HR Manager.');
     else r.role = rk;
+
     const hit = (r.reg && existingReg[r.reg]) || (r.email && existingMail[r.email]) || null;
     if (hit) {
       if (opts.update) {
@@ -167,10 +175,12 @@ export function validateRows(db: Db, rows: ImportRow[], opts: { update: boolean;
         r.warnings.push('Exists already; skipped (turn on Update to overwrite).');
       }
     }
+
     if (r.dept && db.departments.indexOf(r.dept) < 0) {
       if (opts.createDept) r.warnings.push('New department "' + r.dept + '" will be created.');
       else r.errors.push('Unknown department "' + r.dept + '".');
     }
+
     const g = String(r.gender ?? '').trim().toLowerCase();
     if (g === 'm' || g === 'male') r.gender = 'Male';
     else if (g === 'f' || g === 'female') r.gender = 'Female';
@@ -178,48 +188,75 @@ export function validateRows(db: Db, rows: ImportRow[], opts: { update: boolean;
       if (String(r.gender ?? '').trim()) r.warnings.push('Gender not recognised; left unset.');
       r.gender = '';
     }
+
     const st = String(r.status ?? '').trim().toLowerCase();
     if (st === 'confirmed') r.status = 'Confirmed';
     else if (st === 'probation') r.status = 'Probation';
     else if (st === 'contract') r.status = 'Contract';
+    else if (st === 'permanent') r.status = 'Permanent';
     else {
       if (String(r.status ?? '').trim()) r.warnings.push('Employment status not recognised; set to Confirmed.');
       r.status = 'Confirmed';
     }
-    const jd = parseDate(r.joined);
-    if (jd) r.joined = jd;
-    else {
+
+    const rawJoined = r.joinedRaw !== undefined ? r.joinedRaw : r.joined;
+    const rawJoinedText = rawJoined != null ? String(rawJoined).trim() : '';
+    const jd = parseDate(rawJoined);
+    if (jd) {
+      r.joined = jd;
+    } else {
       r.joined = new Date().toISOString().slice(0, 10);
-      if (String((r as { joinedRaw?: unknown }).joinedRaw ?? r.joined) && !jd) r.warnings.push('Date Joined not recognised; set to today.');
+      if (rawJoinedText) r.warnings.push('Date Joined not recognised; set to today.');
     }
+
     const tier = parseInt(String(r.tier), 10);
     if (![10, 15, 20].includes(tier)) {
-      if (String(r.tier ?? '').trim() !== '' && String(r.tier) !== '0') r.warnings.push('Annual Leave Days must be 10, 15 or 20; set to 10.');
+      if (String(r.tier ?? '').trim() !== '' && String(r.tier) !== '0') {
+        r.warnings.push('Annual Leave Days must be 10, 15 or 20; set to 10.');
+      }
       r.tier = 10;
-    } else r.tier = tier as 10 | 15 | 20;
+    } else {
+      r.tier = tier as 10 | 15 | 20;
+    }
+
     const sid = String(r.staffId ?? '').trim();
-    if (sid && db.users.some((u) => u.staffId === sid && u.id !== r.matchId)) r.errors.push('Staff ID ' + sid + ' already exists.');
+    if (sid && db.users.some((u) => u.staffId === sid && u.id !== r.matchId)) {
+      r.errors.push('Staff ID ' + sid + ' already exists.');
+    }
     r.staffId = sid;
+
     const supReg = normalizeReg(r.supReg);
     const supEmail = String(r.supEmail ?? '').trim().toLowerCase();
+    const supProvided = Boolean(supReg || supEmail);
     let sup = supReg ? db.users.find((u) => u.active && normalizeReg(u.reg_number) === supReg) : null;
-    if (!sup) sup = supEmail ? db.users.find((u) => u.active && String(u.email || '').toLowerCase() === supEmail) : null;
-    if (supEmail && !sup) {
+    if (!sup && supEmail) {
+      sup = db.users.find((u) => u.active && String(u.email || '').toLowerCase() === supEmail) || null;
+    }
+
+    if (supProvided && !sup) {
       const fb = deptSupervisor(db, r.dept);
       if (fb) {
         r.warnings.push('Supervisor not found; falls back to ' + fb.name + '.');
         r.supId = fb.id;
-      } else r.errors.push('Supervisor not found and no fallback in ' + (r.dept || 'this department') + '.');
+      } else {
+        r.errors.push('Supervisor not found and no fallback in ' + (r.dept || 'this department') + '.');
+      }
     } else if (sup && r.dept && sup.dept !== r.dept) {
       const fb2 = deptSupervisor(db, r.dept);
       if (fb2) {
         r.warnings.push('Supervisor is in ' + sup.dept + ', not ' + r.dept + '; falls back to ' + fb2.name + '.');
         r.supId = fb2.id;
-      } else r.errors.push('Supervisor must be in the same department.');
-    } else if (sup) r.supId = sup.id;
-    else r.supId = null;
+      } else {
+        r.errors.push('Supervisor must be in the same department.');
+      }
+    } else if (sup) {
+      r.supId = sup.id;
+    } else {
+      r.supId = null;
+    }
+
+    return r;
   });
-  return rows;
 }
 
 export function applyImportRows(db: Db, rows: ImportRow[], createDept: boolean): { created: number; updated: number; skipped: number; newDepts: string[] } {
@@ -251,6 +288,10 @@ export function applyImportRows(db: Db, rows: ImportRow[], createDept: boolean):
       u.employmentStatus = r.status;
       u.dateJoined = r.joined;
       u.annualTier = r.tier as 10 | 15 | 20;
+      const y = new Date().getFullYear();
+      const ann = db.entitlements.find((x) => x.userId === u.id && x.type === 'Annual Leave' && x.year === y);
+      if (ann) ann.days = u.annualTier;
+      else db.entitlements.push({ userId: u.id, type: 'Annual Leave', year: y, days: u.annualTier });
       updated++;
     } else {
       const id = Math.max(0, ...db.users.map((x) => x.id)) + 1;
@@ -272,10 +313,15 @@ export function applyImportRows(db: Db, rows: ImportRow[], createDept: boolean):
         prefs: { sound: true },
         active: true,
         passwordHash: hashPassword(DEFAULT_PASSWORD),
-        must_change_password: true,
+        must_change_password: FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN,
       });
       db.types.forEach((t) => {
-        db.entitlements.push({ userId: id, type: t.name, year: new Date().getFullYear(), days: t.entitlement });
+        db.entitlements.push({
+          userId: id,
+          type: t.name,
+          year: new Date().getFullYear(),
+          days: t.name === 'Annual Leave' ? (r.tier || 10) : t.entitlement,
+        });
       });
       created++;
     }
@@ -286,12 +332,12 @@ export function applyImportRows(db: Db, rows: ImportRow[], createDept: boolean):
 export function downloadTemplateXlsx() {
   const wb = XLSX.utils.book_new();
   const head = ['Full Name', 'Reg Number', 'Email', 'Job Title', 'Department', 'Role', 'Staff ID', 'Supervisor Reg', 'Gender', 'Employment Status', 'Date Joined', 'Annual Leave Days'];
-  const ws = XLSX.utils.aoa_to_sheet([head, ['Adaeze Obi', 'JB1001', 'adaeze.obi@jbfarms.ng', 'Field Assistant', 'Plantations', 'Employee', '', 'JB1020', 'F', 'Confirmed', '15/03/2023', 15]]);
+  const ws = XLSX.utils.aoa_to_sheet([head, ['Adaeze Obi', 'JB1060', 'adaeze.obi@jbfarms.ng', 'Field Assistant', 'Plantations', 'Employee', '', 'JB1020', 'F', 'Confirmed', '15/03/2023', 15]]);
   ws['!cols'] = head.map(() => ({ wch: 22 }));
   XLSX.utils.book_append_sheet(wb, ws, 'Employees');
   const notes = [
     ['Allowed values'],
-    ['Reg Number: JB plus digits (e.g. JB1001). Missing numbers are auto-assigned.'],
+    ['Reg Number: JB plus digits (e.g. JB1060). Missing numbers are auto-assigned.'],
     ['Role: Employee, Supervisor, Manager, HR Officer, HR Manager'],
     ['Gender: M or F (Male/Female also accepted)'],
     ['Employment Status: Confirmed, Probation or Contract'],
@@ -299,7 +345,7 @@ export function downloadTemplateXlsx() {
     ['Date Joined: DD/MM/YYYY, ISO dates, or Excel dates'],
     ['Supervisor Reg: must exist, ideally in the same department (email also accepted)'],
     ['Duplicate registration numbers in the file are rejected; existing accounts update only if the Update box is ticked.'],
-    ['New accounts start with the default password and must change it on first login.'],
+    ['New accounts start with the default password and must rotate it on first sign-in.'],
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(notes), 'Notes');
   XLSX.writeFile(wb, 'employee-import-template.xlsx');

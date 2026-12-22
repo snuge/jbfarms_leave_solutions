@@ -1,4 +1,5 @@
 // Pure helpers ported from js/v13.js and js/utils.js. No DOM, no store access.
+import { ANNUAL_NOTICE_DAYS } from './config';
 
 export function normalizeReg(s: unknown): string {
   return String(s ?? '').trim().toUpperCase().replace(/\s+/g, '');
@@ -10,6 +11,15 @@ export function isValidReg(s: unknown): boolean {
 
 export function regForId(id: number): string {
   return 'JB' + String(1000 + (+id || 0));
+}
+
+export function nextAvailableRegNumber(existingRegs: Array<string | undefined | null>): string {
+  let maxNum = 1000;
+  for (const raw of existingRegs) {
+    const m = /^JB(\d+)$/.exec(normalizeReg(raw));
+    if (m) maxNum = Math.max(maxNum, Number(m[1]));
+  }
+  return 'JB' + String(maxNum + 1);
 }
 
 export function computeBalance(entitlement: number, approvedUsed: number, pending: number) {
@@ -63,6 +73,7 @@ export function offset(n: number): string {
 }
 
 export function fmt(s: string): string {
+  if (!s) return '—';
   return new Date(s + 'T00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
@@ -71,13 +82,20 @@ export function esc(s: unknown): string {
 }
 
 export function initials(n: string): string {
-  return n.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase();
+  return n.split(' ').filter(Boolean).map((x) => x[0]).join('').slice(0, 2).toUpperCase();
 }
 
 export function period(l: { start: string; end: string }): string {
   if (l.start === l.end) return fmt(l.start);
   const a = new Date(l.start + 'T00:00');
-  return `${a.toLocaleDateString('en-GB', { day: '2-digit' })}–${fmt(l.end)}`;
+  const b = new Date(l.end + 'T00:00');
+  if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()) {
+    return `${a.toLocaleDateString('en-GB', { day: '2-digit' })}–${fmt(l.end)}`;
+  }
+  if (a.getFullYear() === b.getFullYear()) {
+    return `${a.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} – ${fmt(l.end)}`;
+  }
+  return `${fmt(l.start)} – ${fmt(l.end)}`;
 }
 
 export function ordPart(s: string): string {
@@ -97,6 +115,7 @@ export const STEP_LABEL: Record<string, string> = {
   MANAGER: 'Manager',
   HR_MANAGER: 'HR Manager',
   GM: 'General Manager',
+  CANCELLED: 'Cancelled',
 };
 export const stepLabel = (s: string): string => STEP_LABEL[s] || s;
 
@@ -109,15 +128,17 @@ export const STATUS_LABEL: Record<string, string> = {
 export const statusLabel = (s: string): string => STATUS_LABEL[s] || s;
 
 export function whoLabel(u: { name: string; title?: string } | null | undefined): string {
-  return u ? `${u.name} (${u.title || ''})` : '';
+  return u ? `${u.name}${u.title ? ` (${u.title})` : ''}` : '';
 }
 
-export function annualNotice(startISO: string, typeKey: string): string {
+export function annualNotice(startISO: string, typeKey: string, noticeDays = ANNUAL_NOTICE_DAYS): string {
   if (typeKey !== 'annual' || !startISO) return '';
   const t = todayISO();
   if (startISO < t) return '';
   const days = Math.round((new Date(startISO + 'T00:00').getTime() - new Date(t + 'T00:00').getTime()) / 86400000);
-  if (days < 14) return 'Handbook asks for 2 weeks’ notice for Annual Leave (non-blocking).';
+  if (days < noticeDays) {
+    return `Handbook asks for ${noticeDays} days' notice for Annual Leave (non-blocking).`;
+  }
   return '';
 }
 

@@ -14,11 +14,16 @@ Older builds (v5-v12, single-file HTML builds, calculators, docs, brand assets) 
 ## Run
 
 ```powershell
+cp .env.example .env.local   # fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
 npm install
 npm run dev
 ```
 
-Sign in with a demo account issued by the site owner (any seeded registration number; the default password is defined in `src/lib/config.ts` and must be changed on first login).
+Sign in with a staff registration number (for example `JB1001`) and the initial password defined in `src/lib/config.ts`. Accounts created with the default password must set a personal password on first sign-in.
+
+## Database (Supabase)
+
+Schema migrations, RLS policies, workflow RPCs, Storage buckets, and Realtime setup live under `supabase/migrations/`. The `manage-staff` Edge Function lives under `supabase/functions/manage-staff/index.ts`, and `supabase/seed-remote.mjs` idempotently provisions the 11 departments, 5 leave types, holidays, and 59 staff accounts.
 
 ## Contribute
 

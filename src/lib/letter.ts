@@ -1,30 +1,44 @@
 import type { Leave } from '../types';
-import { CC_BY_DEPT, OFFICE_ADDR, SIGN_NAME, SIGN_TITLE } from './config';
+import { CC_BY_DEPT, OFFICE_ADDR, SIGN_NAME, SIGN_TITLE, typeKeyForName } from './config';
 import { esc, longOrd, ordPart, todayISO } from './core';
-import { nextWorkday, workingDays } from './db';
-
-const workingDaysCount = workingDays;
-const nextWorkdayDays = nextWorkday;
+import { getDb, nextWorkday, workingDays } from './db';
 
 const CLOSING_LINES: Record<string, string> = {
-  Annual: 'Wishing you a nice vacation.',
-  Sick: 'Wishing you a speedy recovery.',
-  Casual: 'Please ensure your duties are properly handed over before you proceed.',
-  Exam: 'Wishing you success in your exam.',
-  Maternity: 'Wishing you a safe delivery.',
+  annual: 'Wishing you a nice vacation.',
+  sick: 'Wishing you a speedy recovery.',
+  casual: 'Please ensure your duties are properly handed over before you proceed.',
+  exam: 'Wishing you success in your exam.',
+  maternity: 'Wishing you a safe delivery.',
 };
 
 export function letterFor(
   l: Leave,
   user: { name: string; dept: string; role: string },
 ): { html: string; ref: string } {
+  const db = getDb();
   const dept = user.dept || '';
-  const wd = workingDaysCount(l.start, l.end, dept);
-  const back = nextWorkdayDays(l.end, dept);
-  const dt = new Date();
-  const ref = `JB/HHR/${(dept || 'GEN').toUpperCase()}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
-  const mgr = dept ? CC_BY_DEPT[dept] : null;
-  const cc = user.role && user.role !== 'EMPLOYEE' || !mgr ? '<p>cc: Personal File</p>' : `<p>cc: ${esc(mgr)}</p><p style="margin-left:12.7mm">Personal File</p>`;
-  const body = `<div class="letter-paper"><div style="text-align:right"><img src="/assets/logo/logo-full.png" alt="JB Farms Limited" style="height:44px;width:auto"></div><p>${ordPart(todayISO())}</p><p>${ref}</p><p><b>${esc(user.name || '')}</b><br>${esc(dept ? dept + ' Department' : '')}<br>JB Farms Limited<br>${OFFICE_ADDR}</p><p>Dear ${esc((user.name || '').split(' ')[0] || '')},</p><p><b>Re: ${esc(l.type)} Leave</b></p><p>Your request on the above subject matter refers:</p><p>Management has approved that you proceed on ${wd} working day${wd === 1 ? '' : 's'} of ${esc(String(l.type).toLowerCase())} leave with effect from ${longOrd(l.start).replace(',', '')}.</p><p>You are expected to be back in the office on ${longOrd(back)}.</p><p>Please leave your contact address while on leave with the Security department.</p>${CLOSING_LINES[l.type] ? `<p>${CLOSING_LINES[l.type]}</p>` : ''}<div style="margin-top:24px"><p>Yours faithfully,</p><p>FOR: JB Farms Limited</p><div style="height:48px"></div><p><b>${SIGN_NAME}</b></p><p>${SIGN_TITLE}</p></div><div style="margin-top:16px;font-weight:700">${cc}</div></div>`;
+  const wd = workingDays(l.start, l.end, dept);
+  const back = nextWorkday(l.end, dept);
+  const letterDate = l.decidedAt || todayISO();
+  const dt = new Date(letterDate + 'T00:00');
+  const deptCode = (dept || 'GEN').replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase() || 'GEN';
+  const ref = `JB/HHR/${deptCode}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}/${String(l.id).padStart(4, '0')}`;
+
+  const ccMap = db.departmentCc || CC_BY_DEPT;
+  const mgr = dept ? (ccMap[dept] || CC_BY_DEPT[dept] || `${dept} Manager`) : null;
+  const cc =
+    (user.role && user.role !== 'EMPLOYEE') || !mgr
+      ? '<p>cc: Personal File</p>'
+      : `<p>cc: ${esc(mgr)}</p><p style="margin-left:12.7mm">Personal File</p>`;
+
+  const hrMgr = db.users.find((u) => u.active && u.role === 'HR_MANAGER');
+  const officeAddr = db.settings?.letter?.officeAddr || OFFICE_ADDR;
+  const signName = db.settings?.letter?.signName || hrMgr?.name || SIGN_NAME;
+  const signTitle = db.settings?.letter?.signTitle || hrMgr?.title || SIGN_TITLE;
+
+  const typeTitle = /\bleave$/i.test(l.type) ? l.type : `${l.type} Leave`;
+  const typeKey = typeKeyForName(l.type);
+  const closing = CLOSING_LINES[typeKey] || '';
+  const body = `<div class="letter-paper"><div style="text-align:right"><img src="/assets/logo/logo-full.svg" alt="JB Farms Limited" style="height:46px;width:auto"></div><p>${ordPart(letterDate)}</p><p>${esc(ref)}</p><p><b>${esc(user.name || '')}</b><br>${esc(dept ? dept + ' Department' : '')}<br>JB Farms Limited<br>${esc(officeAddr)}</p><p>Dear ${esc((user.name || '').split(' ')[0] || '')},</p><p><b>Re: ${esc(typeTitle)}</b></p><p>Your request on the above subject matter refers:</p><p>Management has approved that you proceed on ${wd} working day${wd === 1 ? '' : 's'} of ${esc(typeTitle.toLowerCase())} with effect from ${longOrd(l.start).replace(',', '')}.</p><p>You are expected to be back in the office on ${longOrd(back)}.</p><p>Please leave your contact address while on leave with the Security department.</p>${closing ? `<p>${closing}</p>` : ''}<div style="margin-top:24px"><p>Yours faithfully,</p><p>FOR: JB Farms Limited</p><div style="height:48px"></div><p><b>${esc(signName)}</b></p><p>${esc(signTitle)}</p></div><div style="margin-top:16px;font-weight:700">${cc}</div></div>`;
   return { html: body, ref };
 }

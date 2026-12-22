@@ -34,7 +34,11 @@ export function runSearch(db: Db, actor: User | null, nav: NavEntry[], raw: stri
     return all.filter((u) => ids.includes(u.id));
   })();
   const ppl = peoplePool
-    .filter((u) => ((u.name || '') + ' ' + (u.staffId || '') + ' ' + (u.email || '') + ' ' + (u.dept || '') + ' ' + (u.title || '')).toLowerCase().includes(q))
+    .filter((u) =>
+      ((u.name || '') + ' ' + (u.reg_number || '') + ' ' + (u.staffId || '') + ' ' + (u.email || '') + ' ' + (u.dept || '') + ' ' + (u.title || ''))
+        .toLowerCase()
+        .includes(q),
+    )
     .slice(0, 5)
     .map((u) => ({ kind: 'person' as const, id: u.id, title: u.name, sub: actor.role === 'EMPLOYEE' ? u.dept || '' : (u.title || '') + ' • ' + (u.dept || '') }));
   const leavePool = (() => {
@@ -49,7 +53,7 @@ export function runSearch(db: Db, actor: User | null, nav: NavEntry[], raw: stri
   const lvs = leavePool
     .filter((l) => {
       const u = db.users.find((x) => x.id === l.userId);
-      return (l.type + ' ' + l.reason + ' ' + (u ? u.name + ' ' + u.title + ' ' + u.dept : '')).toLowerCase().includes(q);
+      return (l.type + ' ' + l.reason + ' ' + (u ? u.name + ' ' + u.reg_number + ' ' + u.title + ' ' + u.dept : '')).toLowerCase().includes(q);
     })
     .slice(0, 5)
     .map((l) => {

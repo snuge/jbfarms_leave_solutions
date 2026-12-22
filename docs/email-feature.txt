@@ -1,0 +1,46 @@
+JB FARMS LEAVE MANAGEMENT SYSTEM — EMAIL NOTIFICATION SETUP GUIDE
+=================================================================
+
+Current state
+-------------
+The app already records every outbound email event through `email(to, subject, body)`
+in `src/lib/db.ts` (triggered on leave submission, stage approval, final approval,
+rejection, and cancellation). Currently `EMAIL_ENABLED` in `src/lib/config.ts` is
+`false`, so messages are stored in the local outbox instead of sent over the network.
+
+Because this is a browser-hosted Vite app deployed on Vercel, SMTP credentials must
+never be placed in client-side code. Send mail through a serverless endpoint instead.
+
+Recommended setup (Vercel Serverless Function + Resend or SMTP)
+---------------------------------------------------------------
+
+Step 1: Pick a mail provider
+  Option A (fastest): Resend (https://resend.com) — verify your `jbfarms.ng` domain
+    and create an API key (`RESEND_API_KEY`).
+  Option B (existing company mail): Use your Microsoft 365 / Google Workspace / cPanel
+    SMTP credentials (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`).
+
+Step 2: Add environment variables in Vercel
+  In the Vercel project dashboard -> Settings -> Environment Variables, add:
+    - `RESEND_API_KEY` (Option A) OR `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
+    - `MAIL_FROM` = `JB Farms HR <leave@jbfarms.ng>`
+    - `EMAIL_WEBHOOK_SECRET` = a random 32-char string to prevent unauthorized relays
+
+Step 3: Create a serverless endpoint at `api/send-email.ts`
+  - Accept POST JSON `{ to, subject, body }`.
+  - Validate the request header / session token.
+  - Call Resend's REST API (`POST https://api.resend.com/emails`) or `nodemailer`
+    with the SMTP variables from `process.env`.
+  - Return HTTP 200 `{ ok: true }` on success or 502 with error details on failure.
+
+Step 4: Connect `src/lib/db.ts` to the endpoint
+  1. Set `EMAIL_ENABLED = true` in `src/lib/config.ts`.
+  2. In `email(to, subject, body)` inside `src/lib/db.ts`, keep recording the log
+     entry and add a non-blocking `fetch('/api/send-email', { method: 'POST', ... })`
+     call when `EMAIL_ENABLED` is `true` and `to` is a valid email address.
+
+Step 5: Verify end-to-end
+  1. Submit a test leave request from an employee account.
+  2. Confirm the supervisor's inbox receives "New leave request to review".
+  3. Approve/reject the request and confirm the employee receives the status email.
+  4. Check Vercel Functions logs for any SPF/DKIM/DMARC delivery warnings.
