@@ -525,8 +525,9 @@ export async function hydrateFromSupabase(authUserId?: string): Promise<User | n
       };
     }
     if (row.key === 'policy_config' && row.value) {
+      const rawNotice = Number(row.value.annual_notice_days);
       settings.policy = {
-        annualNoticeDays: Number(row.value.annual_notice_days) || 14,
+        annualNoticeDays: Number.isFinite(rawNotice) ? Math.max(0, Math.min(90, Math.floor(rawNotice))) : 14,
         forcePasswordChangeOnFirstLogin: row.value.force_password_change_on_first_login !== false,
         enforceEligibility: row.value.enforce_eligibility !== false,
       };
@@ -978,6 +979,10 @@ export async function upsertDelegation(
     return (data as { ok: boolean; message: string }) || { ok: true, message: 'Acting approver saved.' };
   }
   if (payload.delegatorId === payload.delegateId) return { ok: false, message: 'You cannot delegate approvals to yourself.' };
+  const delegateUser = userById(payload.delegateId);
+  if (!delegateUser || !delegateUser.active || (!delegateUser.isGM && (delegateUser.role === 'EMPLOYEE' || delegateUser.role === 'HR_OFFICER'))) {
+    return { ok: false, message: 'Acting delegate must be an active Supervisor, Manager, HR Manager, or GM.' };
+  }
   if (payload.endDate < payload.startDate) return { ok: false, message: 'End date must be on or after start date.' };
   db.delegations = db.delegations || [];
   db.delegations.forEach((d) => {
@@ -1039,6 +1044,7 @@ export async function saveAppSettings(
     await hydrateFromSupabase();
     return (data as { ok: boolean; message: string }) || { ok: true, message: 'Organisation settings saved.' };
   }
+  const rawNotice = Number(payload.annualNoticeDays);
   db.settings = {
     letter: {
       officeAddr: payload.officeAddr.trim(),
@@ -1046,7 +1052,7 @@ export async function saveAppSettings(
       signTitle: payload.signTitle.trim(),
     },
     policy: {
-      annualNoticeDays: Math.max(0, Math.min(90, Math.floor(payload.annualNoticeDays || 14))),
+      annualNoticeDays: Number.isFinite(rawNotice) ? Math.max(0, Math.min(90, Math.floor(rawNotice))) : 14,
       forcePasswordChangeOnFirstLogin: payload.forcePasswordChangeOnFirstLogin,
       enforceEligibility: payload.enforceEligibility,
     },
@@ -1427,7 +1433,7 @@ export function activeDelegationFor(delegatorId: number, onDate = todayISO()): A
 
 export function isActiveDelegate(userId: number, onDate = todayISO()): boolean {
   const u = userById(userId);
-  if (!u || !u.active || u.role === 'HR_OFFICER') return false;
+  if (!u || !u.active || (!u.isGM && (u.role === 'HR_OFFICER' || u.role === 'EMPLOYEE'))) return false;
   return (db.delegations || []).some(
     (d) => d.active && d.delegateId === userId && d.startDate <= onDate && d.endDate >= onDate,
   );
@@ -1450,7 +1456,7 @@ export function resolveStep(applicant: User | undefined, step: string): User | n
   const del = activeDelegationFor(primary.id);
   if (del) {
     const acting = userById(del.delegateId);
-    if (acting && acting.active && acting.role !== 'HR_OFFICER' && acting.id !== applicant.id) {
+    if (acting && acting.active && (acting.isGM || (acting.role !== 'HR_OFFICER' && acting.role !== 'EMPLOYEE')) && acting.id !== applicant.id) {
       return acting;
     }
   }

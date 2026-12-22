@@ -102,26 +102,36 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Mode 1: Database Webhook payload for a single inserted email_outbox record
+    // Atomically claim queued rows by transitioning status 'queued' -> 'processing'
+    // so concurrent DB webhook and manual HR flushes never send duplicate emails.
     let rowsToProcess: OutboxRow[] = [];
     const webhookRecordId = Number(body?.record?.id || 0);
     if (webhookRecordId) {
       const { data } = await admin
         .from('email_outbox')
-        .select('id, to_email, subject, body, status')
+        .update({ status: 'processing' })
         .eq('id', webhookRecordId)
         .eq('status', 'queued')
-        .maybeSingle();
-      if (data) rowsToProcess = [data as OutboxRow];
+        .select('id, to_email, subject, body, status');
+      rowsToProcess = (data || []) as OutboxRow[];
     } else {
-      // Mode 2: Batch flush queued items (max 25 per invocation)
-      const { data } = await admin
+      // Mode 2: Batch claim up to 25 queued items
+      const { data: candidates } = await admin
         .from('email_outbox')
-        .select('id, to_email, subject, body, status')
+        .select('id')
         .eq('status', 'queued')
         .order('id', { ascending: true })
         .limit(25);
-      rowsToProcess = (data || []) as OutboxRow[];
+      const ids = ((candidates || []) as Array<{ id: number }>).map((r) => r.id);
+      if (ids.length > 0) {
+        const { data: claimed } = await admin
+          .from('email_outbox')
+          .update({ status: 'processing' })
+          .in('id', ids)
+          .eq('status', 'queued')
+          .select('id, to_email, subject, body, status');
+        rowsToProcess = (claimed || []) as OutboxRow[];
+      }
     }
 
     let sent = 0;

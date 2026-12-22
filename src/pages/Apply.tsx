@@ -13,7 +13,8 @@ const DAY_PRESETS = [1, 2, 3, 5, 10];
 export function Apply({ user }: { user: User }) {
   const db = useDb();
   const { toast, showView } = useUI();
-  const applyTypes = eligibleLeaveTypes(user, db.types);
+  const enforceElig = db.settings?.policy?.enforceEligibility ?? true;
+  const applyTypes = eligibleLeaveTypes(user, db.types, enforceElig);
   const [type, setType] = useState(applyTypes[0]?.name ?? 'Annual Leave');
   const [start, setStart] = useState('');
   const [days, setDays] = useState('');
@@ -34,8 +35,8 @@ export function Apply({ user }: { user: User }) {
   const afterBal = Math.max(0, b.remaining - wd);
   const typeObj = db.types.find((x) => x.name === effectiveType);
   const tk = typeObj?.key || typeKeyForName(effectiveType);
-  const elig = eligibility(user, tk, usedDays(user.id, 'Annual Leave', 'Approved', year), typeObj);
-  const note = annualNotice(start, tk, db.settings?.policy?.annualNoticeDays);
+  const elig = eligibility(user, tk, usedDays(user.id, 'Annual Leave', 'Approved', year), typeObj, enforceElig);
+  const note = annualNotice(start, tk, db.settings?.policy?.annualNoticeDays ?? 14);
   const chainPreview = buildChainFor(user).chain;
 
   return (
@@ -207,7 +208,7 @@ export function Apply({ user }: { user: User }) {
             </div>
           </div>
 
-          {/* Step 4: Optional Handover / Relief Officer */}
+          {/* Step 5: Optional Handover / Relief Officer */}
           {reliefCandidates.length ? (
             <label className="grid gap-1.5 text-xs font-semibold text-gray-700 dark:text-zinc-300">
               <span>5. Handover / relief officer <span className="font-normal text-gray-400">(optional)</span></span>

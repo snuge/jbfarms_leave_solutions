@@ -39,6 +39,7 @@ test('annualNotice enforces configurable advance notice days', () => {
   assert.equal(annualNotice(offset(5), 'annual', 14), "Handbook asks for 14 days' notice for Annual Leave (non-blocking).");
   assert.equal(annualNotice(offset(14), 'annual', 14), '');
   assert.equal(annualNotice(offset(5), 'annual', 3), '');
+  assert.equal(annualNotice(offset(0), 'annual', 0), '');
   assert.equal(annualNotice(offset(2), 'sick', 14), '');
 });
 
@@ -124,7 +125,11 @@ test('casual and maternity eligibility rules follow the JB Farms handbook', () =
   assert.equal(matUnpaid.ok, true);
   assert.equal(matUnpaid.unpaid, true);
 
-  // Male staff are blocked from Maternity Leave
+  // Male staff are blocked from Maternity Leave when enforced
   const matMale = eligibility(probationMale, 'maternity', 0);
   assert.equal(matMale.ok, false);
+
+  // When org policy disables eligibility enforcement, casual and gender checks bypass cleanly
+  assert.equal(eligibility(confirmedFemale, 'casual', 5, undefined, false).ok, true);
+  assert.equal(eligibility(probationMale, 'maternity', 0, undefined, false).ok, true);
 });

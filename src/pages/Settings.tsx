@@ -418,7 +418,12 @@ function DelegationCard({ user, isHrOrGm }: { user: User; isHrOrGm: boolean }) {
 
   const effectiveDelegatorId = isHrOrGm ? delegatorId : user.id;
   const delegateChoices = db.users
-    .filter((u) => u.active && u.role !== 'HR_OFFICER' && u.id !== effectiveDelegatorId)
+    .filter(
+      (u) =>
+        u.active &&
+        (u.isGM || u.role === 'HR_MANAGER' || u.role === 'MANAGER' || u.role === 'SUPERVISOR') &&
+        u.id !== effectiveDelegatorId,
+    )
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const activeList = (db.delegations || []).filter(
@@ -743,7 +748,7 @@ function EmailQueueCard() {
 
   function toneFor(status: string): 'green' | 'amber' | 'red' | 'blue' | 'neutral' {
     if (status === 'sent') return 'green';
-    if (status === 'dry_run') return 'blue';
+    if (status === 'dry_run' || status === 'processing') return 'blue';
     if (status === 'queued') return 'amber';
     if (status === 'failed') return 'red';
     return 'neutral';

@@ -75,7 +75,7 @@ export interface EmailOutboxItem {
   toEmail: string;
   subject: string;
   body: string;
-  status: 'queued' | 'dry_run' | 'sent' | 'failed' | 'skipped';
+  status: 'queued' | 'processing' | 'dry_run' | 'sent' | 'failed' | 'skipped';
   provider: string;
   error: string;
   createdAt: string;

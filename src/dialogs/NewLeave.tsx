@@ -28,7 +28,8 @@ export function NewLeaveDialog({ user }: { user: User }) {
 
   const [userId, setUserId] = useState(preUser);
   const targetUser = userById(userId) ?? user;
-  const eligibleTypes = eligibleLeaveTypes(targetUser, db.types);
+  const enforceElig = db.settings?.policy?.enforceEligibility ?? true;
+  const eligibleTypes = eligibleLeaveTypes(targetUser, db.types, enforceElig);
 
   const [type, setType] = useState(preType ?? edit?.type ?? eligibleTypes[0]?.name ?? 'Annual Leave');
   const [start, setStart] = useState(edit?.start ?? '');
@@ -52,8 +53,8 @@ export function NewLeaveDialog({ user }: { user: User }) {
   const afterBal = Math.max(0, b.remaining - wd);
   const typeObj = db.types.find((x) => x.name === effectiveType);
   const tk = typeObj?.key || typeKeyForName(effectiveType);
-  const elig = eligibility(targetUser, tk, usedDays(userId, 'Annual Leave', 'Approved', year), typeObj);
-  const notice = annualNotice(start, tk, db.settings?.policy?.annualNoticeDays);
+  const elig = eligibility(targetUser, tk, usedDays(userId, 'Annual Leave', 'Approved', year), typeObj, enforceElig);
+  const notice = annualNotice(start, tk, db.settings?.policy?.annualNoticeDays ?? 14);
   const canPickOtherStaff = !edit && scopedStaff.length > 1;
 
   let extra = '';

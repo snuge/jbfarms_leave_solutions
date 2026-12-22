@@ -41,7 +41,8 @@ export function validateLeave(
   const year = Number(start.slice(0, 4)) || new Date().getFullYear();
   const typeKey = typeObj?.key || typeKeyForName(type);
   const annualTaken = usedDays(uid, 'Annual Leave', 'Approved', year);
-  const elig = eligibility(emp ?? null, typeKey, annualTaken, typeObj);
+  const enforceElig = getDb().settings?.policy?.enforceEligibility ?? true;
+  const elig = eligibility(emp ?? null, typeKey, annualTaken, typeObj, enforceElig);
   if (!elig.ok) return elig.reason || `Not eligible for ${type}.`;
 
   const b = balance(uid, type, year);
