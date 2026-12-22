@@ -5,9 +5,11 @@ import { Avatar } from '../components/Avatar';
 import { MonthCal, useCalState } from '../components/Cal';
 import { useHighlight } from '../components/highlight';
 import { Badge, Card, PageHeader } from '../components/ui';
+import { useUI } from '../state/ui';
 
 export function CalendarPage({ user }: { user: User }) {
   const db = useDb();
+  const { setModal } = useUI();
   const cal = useCalState();
   useHighlight('calendar');
 
@@ -72,7 +74,12 @@ export function CalendarPage({ user }: { user: User }) {
             {rows.slice(0, 12).map((l) => {
               const u = userById(l.userId);
               return (
-                <div className="py-2.5 flex items-center gap-3" key={l.id}>
+                <div
+                  key={l.id}
+                  data-detail={l.id}
+                  onClick={() => setModal({ name: 'detail', id: l.id })}
+                  className="py-2.5 flex items-center gap-3 cursor-pointer hover:bg-[#f4f8f5] dark:hover:bg-white/[0.03] rounded-lg px-1.5 -mx-1.5 transition-colors"
+                >
                   <Avatar name={u?.name || '?'} photo={u?.photo} size={32} fontSize={11} />
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">

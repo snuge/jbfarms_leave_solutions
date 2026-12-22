@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import type { User } from '../types';
-import { annualNotice, fmt, period } from '../lib/core';
+import { annualNotice, fmt } from '../lib/core';
 import { typeKeyForName } from '../lib/config';
-import {
-  audit, balance, buildChainFor, email, getDb, leaveEnd, nextWorkday, notify,
-  saveDb, stageApprover, useDb, usedDays, userById, workingDays,
-} from '../lib/db';
-import { eligibleTypeKeys, eligibility } from '../lib/policy';
-import { validateLeave } from '../lib/workflow';
+import { balance, leaveEnd, nextWorkday, scopeFor, useDb, usedDays, userById, workingDays } from '../lib/db';
+import { eligibleLeaveTypes, eligibility } from '../lib/policy';
+import { editLeave, submitLeave } from '../lib/workflow';
 import { Dlg, DlgHead } from '../components/Dlg';
 import { Badge, Button, INPUT_CLS, SELECT_CLS } from '../components/ui';
 import { useUI } from '../state/ui';
@@ -20,13 +17,18 @@ export function NewLeaveDialog({ user }: { user: User }) {
   const edit = modal.name === 'newLeave' && modal.editId != null
     ? db.leaves.find((x) => x.id === (modal as { editId: number }).editId)
     : undefined;
-  const preUser = edit?.userId ?? (modal.name === 'newLeave' && modal.userId != null ? modal.userId : user.id);
+
+  const allowedIds = scopeFor(user);
+  const scopedStaff = db.users.filter((u) => u.active && allowedIds.includes(u.id));
+  const requestedUser = modal.name === 'newLeave' && modal.userId != null && allowedIds.includes(modal.userId)
+    ? modal.userId
+    : user.id;
+  const preUser = edit?.userId ?? requestedUser;
   const preType = modal.name === 'newLeave' && modal.type ? modal.type : undefined;
 
   const [userId, setUserId] = useState(preUser);
   const targetUser = userById(userId) ?? user;
-  const eligKeys = eligibleTypeKeys(targetUser);
-  const eligibleTypes = db.types.filter((t) => t.active && eligKeys.includes(typeKeyForName(t.name) as never));
+  const eligibleTypes = eligibleLeaveTypes(targetUser, db.types);
 
   const [type, setType] = useState(preType ?? edit?.type ?? eligibleTypes[0]?.name ?? 'Annual Leave');
   const [start, setStart] = useState(edit?.start ?? '');
@@ -34,6 +36,7 @@ export function NewLeaveDialog({ user }: { user: User }) {
   const [reason, setReason] = useState(edit?.reason ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
 
   if (modal.name !== 'newLeave') return null;
 
@@ -42,13 +45,14 @@ export function NewLeaveDialog({ user }: { user: User }) {
   const end = start && daysN > 0 ? leaveEnd(start, daysN, targetUser.dept) : '';
   const wd = start && end ? workingDays(start, end, targetUser.dept) : 0;
   const back = start && end ? nextWorkday(end, targetUser.dept) : '';
-  const b = balance(userId, effectiveType);
+  const year = start ? Number(start.slice(0, 4)) || new Date().getFullYear() : new Date().getFullYear();
+  const b = balance(userId, effectiveType, year);
   const afterBal = Math.max(0, b.remaining - wd);
-  const tk = typeKeyForName(effectiveType);
-  const elig = eligibility(targetUser, tk, usedDays(userId, 'Annual Leave', 'Approved'));
-  const notice = annualNotice(start, tk);
-  const isEmp = user.role === 'EMPLOYEE';
   const typeObj = db.types.find((x) => x.name === effectiveType);
+  const tk = typeObj?.key || typeKeyForName(effectiveType);
+  const elig = eligibility(targetUser, tk, usedDays(userId, 'Annual Leave', 'Approved', year), typeObj);
+  const notice = annualNotice(start, tk);
+  const canPickOtherStaff = !edit && scopedStaff.length > 1;
 
   let extra = '';
   if (!elig.ok && elig.reason) extra += ' · Not eligible: ' + elig.reason;
@@ -60,86 +64,51 @@ export function NewLeaveDialog({ user }: { user: User }) {
       <DlgHead title={edit ? 'Edit Leave Request' : 'Request Leave'} onClose={closeModal} />
       <form
         className="flex flex-col gap-4"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           if (!start || !(daysN > 0)) {
-            setErr('Enter a start date and the number of days.');
+            setErr('Enter a start date and the number of working days.');
             return;
           }
           const endDate = leaveEnd(start, daysN, targetUser.dept);
-          const verr = validateLeave(userId, effectiveType, start, endDate, edit ? edit.id : undefined);
-          if (verr) {
-            setErr(verr);
+          setSaving(true);
+          setErr('');
+          const res = edit
+            ? await editLeave(
+                edit.id,
+                {
+                  userId,
+                  type: effectiveType,
+                  start,
+                  end: endDate,
+                  reason,
+                  file,
+                  existingDoc: edit.doc,
+                },
+                user,
+              )
+            : await submitLeave({
+                userId,
+                type: effectiveType,
+                start,
+                end: endDate,
+                reason,
+                file,
+              });
+          setSaving(false);
+          if (!res.ok) {
+            setErr(res.message);
             return;
           }
-          if (file) {
-            const ok = /\.(pdf|jpg|jpeg|png)$/i.test(file.name);
-            if (!ok || file.size > 2 * 1024 * 1024) {
-              setErr('Document must be PDF/JPG/PNG and under 2 MB.');
-              return;
-            }
-          }
-          if (typeObj?.docRequired && !file && !edit?.doc) {
-            setErr(effectiveType + ' requires a supporting document.');
-            return;
-          }
-
-          const finish = (docName: string, docData: string) => {
-            const d = getDb();
-            if (edit) {
-              const t = d.leaves.find((x) => x.id === edit.id);
-              if (t) {
-                Object.assign(t, { userId, type: effectiveType, start, end: endDate, reason });
-                if (docName) {
-                  t.doc = docName;
-                  t.docData = docData;
-                }
-              }
-              audit(user, `Edited leave #${edit.id}`);
-              toast('Request updated');
-            } else {
-              const id = Math.max(0, ...d.leaves.map((x) => x.id)) + 1;
-              const bc = buildChainFor(userById(userId) ?? { role: 'EMPLOYEE', supervisorId: null, id: userId });
-              const leave = {
-                id, userId, type: effectiveType, start, end: endDate, reason,
-                submit: new Date().toISOString().slice(0, 10), status: 'Pending' as const,
-                comment: '', decidedBy: null, decidedAt: null,
-                doc: docName, docData,
-                createdAt: new Date().toISOString().slice(0, 10),
-                chain: bc.chain, stage: bc.stage, trail: bc.trail,
-              };
-              d.leaves.push(leave);
-              const ap = stageApprover(leave);
-              if (ap) {
-                const empName = userById(userId)?.name ?? '';
-                const empTitle = userById(userId)?.title ?? '';
-                notify(ap.id, 'New leave request', `${empName} applied for ${effectiveType} ${period(leave)}. Awaiting your approval.`, { view: 'approvals', leaveId: id }, { id: userId, name: empName, title: empTitle });
-                email(ap.email, 'New leave request to review', `${empName} applied for ${effectiveType} (${period(leave)}). Please review in JB Farms Leave Management.`);
-              }
-              audit(user, `Created leave #${id} for ${userById(userId)?.name}`);
-              toast('Request added as Pending');
-            }
-            saveDb();
-            setErr('');
-            closeModal();
-          };
-
-          if (file && file.size <= 1536 * 1024) {
-            const r = new FileReader();
-            r.onload = () => finish(file.name, String(r.result || ''));
-            r.onerror = () => finish(file.name, '');
-            r.readAsDataURL(file);
-          } else {
-            if (file) toast('File is large; only its name was kept.');
-            finish(file?.name || '', '');
-          }
+          toast(res.message);
+          closeModal();
         }}
       >
-        {!isEmp ? (
+        {canPickOtherStaff ? (
           <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
             Staff member
-            <select className={SELECT_CLS + ' w-full py-2!'} value={userId} onChange={(e) => setUserId(+e.target.value)}>
-              {db.users.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name} · {u.dept}</option>)}
+            <select className={SELECT_CLS + ' w-full py-2!'} value={userId} onChange={(e) => setUserId(+e.target.value)} disabled={saving}>
+              {scopedStaff.map((u) => <option key={u.id} value={u.id}>{u.name} · {u.dept}</option>)}
             </select>
           </label>
         ) : null}
@@ -149,12 +118,13 @@ export function NewLeaveDialog({ user }: { user: User }) {
           <div className="text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-1.5">Leave category</div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {eligibleTypes.map((t) => {
-              const tb = balance(userId, t.name);
+              const tb = balance(userId, t.name, year);
               const active = effectiveType === t.name;
               return (
                 <button
                   key={t.id}
                   type="button"
+                  disabled={saving}
                   onClick={() => setType(t.name)}
                   className={`px-2.5 py-2 rounded-xl border text-left transition-all ${
                     active
@@ -178,11 +148,11 @@ export function NewLeaveDialog({ user }: { user: User }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="grid gap-1 text-[11px] font-semibold text-gray-600 dark:text-zinc-300">
               Start date
-              <input required type="date" className={INPUT_CLS} value={start} onChange={(e) => setStart(e.target.value)} />
+              <input required type="date" className={INPUT_CLS} value={start} onChange={(e) => setStart(e.target.value)} disabled={saving} />
             </label>
             <label className="grid gap-1 text-[11px] font-semibold text-gray-600 dark:text-zinc-300">
               Working days
-              <input required type="number" min={1} max={60} placeholder="e.g. 5" className={INPUT_CLS} value={days} onChange={(e) => setDays(e.target.value)} />
+              <input required type="number" min={1} max={180} placeholder="e.g. 5" className={INPUT_CLS} value={days} onChange={(e) => setDays(e.target.value)} disabled={saving} />
             </label>
             <label className="grid gap-1 text-[11px] font-semibold text-gray-600 dark:text-zinc-300">
               End date (auto)
@@ -194,6 +164,7 @@ export function NewLeaveDialog({ user }: { user: User }) {
               <button
                 key={d}
                 type="button"
+                disabled={saving}
                 onClick={() => setDays(String(d))}
                 className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition-colors ${
                   daysN === d
@@ -211,7 +182,7 @@ export function NewLeaveDialog({ user }: { user: User }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="grid gap-1 text-xs font-semibold text-gray-700 dark:text-zinc-300">
             Reason
-            <input required placeholder="e.g. Family trip" className={INPUT_CLS} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input required placeholder="e.g. Family trip" className={INPUT_CLS} value={reason} onChange={(e) => setReason(e.target.value)} disabled={saving} />
           </label>
           <div className="grid gap-1">
             <div className="flex items-center justify-between text-xs font-semibold text-gray-700 dark:text-zinc-300">
@@ -219,8 +190,10 @@ export function NewLeaveDialog({ user }: { user: User }) {
               <Badge tone={typeObj?.docRequired ? 'amber' : 'neutral'}>{typeObj?.docRequired ? 'Required' : 'Optional'}</Badge>
             </div>
             <label className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-emerald-950/20 dark:border-white/15 bg-[#f7fbf8] dark:bg-white/[0.02] hover:border-[#1b6546] px-3 py-1.5 cursor-pointer text-xs">
-              <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <span className="truncate text-gray-600 dark:text-zinc-300">{file ? `📎 ${file.name}` : 'Attach PDF / JPG / PNG'}</span>
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" disabled={saving} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <span className="truncate text-gray-600 dark:text-zinc-300">
+                {file ? `📎 ${file.name}` : edit?.doc ? `📎 ${edit.doc} (current)` : 'Attach PDF / JPG / PNG (max 5 MB)'}
+              </span>
               <span className="text-[11px] font-semibold text-[#1b6546] dark:text-emerald-400 shrink-0">Browse</span>
             </label>
           </div>
@@ -236,8 +209,10 @@ export function NewLeaveDialog({ user }: { user: User }) {
         {err ? <p className="text-xs font-medium text-red-600 m-0">{err}</p> : null}
 
         <div className="flex justify-end gap-2 pt-3 border-t border-emerald-950/[0.07] dark:border-white/[0.07]">
-          <Button variant="ghost" type="button" onClick={closeModal}>Cancel</Button>
-          <Button variant="primary" type="submit">{edit ? 'Save changes' : 'Submit request'}</Button>
+          <Button variant="ghost" type="button" disabled={saving} onClick={closeModal}>Cancel</Button>
+          <Button variant="primary" type="submit" disabled={saving}>
+            {saving ? 'Saving...' : edit ? 'Save changes' : 'Submit request'}
+          </Button>
         </div>
       </form>
     </Dlg>

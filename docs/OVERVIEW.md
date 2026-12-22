@@ -11,8 +11,9 @@ into a hunt through files. Every confusion costs shifts.
 
 One web app for the whole leave cycle: staff apply in minutes, managers approve
 with the facts in front of them, HR sees every department at once, and each
-approved leave produces a printable letter for the file. It runs entirely in
-the browser, so there is no server to maintain.
+approved leave produces a printable letter for the file. Records, approvals,
+attachments, and notifications sync live through Supabase Postgres, Auth, and
+Storage across desktop and mobile devices.
 
 ## Why it fits JB Farms
 

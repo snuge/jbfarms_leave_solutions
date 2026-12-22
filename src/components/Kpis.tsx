@@ -15,9 +15,10 @@ const TINT_CLS: Record<CardTint, string> = {
 export function Kpis({ user }: { user: User }) {
   const db = useDb();
   const { showView } = useUI();
-  const on = onLeaveToday();
+  const on = onLeaveToday(user);
   const total = on.length;
   const activeCount = db.users.filter((u) => u.active).length;
+  const curYear = String(new Date().getFullYear());
 
   const card = (
     label: string,
@@ -94,14 +95,16 @@ export function Kpis({ user }: { user: User }) {
 
   if (user.role === 'MANAGER' && !user.isGM) {
     const deptLeaves = db.leaves.filter((l) => userById(l.userId)?.dept === user.dept);
-    const deptUsed = deptLeaves.filter((l) => l.status === 'Approved').reduce((a, l) => a + workingDays(l.start, l.end, user.dept), 0);
+    const deptUsed = deptLeaves
+      .filter((l) => l.status === 'Approved' && (l.start || '').startsWith(curYear))
+      .reduce((a, l) => a + workingDays(l.start, l.end, user.dept), 0);
     const deptOn = on.filter((l) => userById(l.userId)?.dept === user.dept).length;
     const awaitMe = db.leaves.filter((l) => l.status === 'Pending' && canDecide(l, user)).length;
     return (
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {card('Awaiting Approval', awaitMe, `${user.dept} department`, 'warm', 'approvals')}
         {card('Dept Off Today', deptOn, `${user.dept} active absences`, 'mint', 'calendar')}
-        {card('Dept Days Used', `${deptUsed}d`, `Approved days in ${user.dept}`, 'sage', 'team')}
+        {card('Dept Days Used', `${deptUsed}d`, `${curYear} approved days in ${user.dept}`, 'sage', 'team')}
       </section>
     );
   }
@@ -113,23 +116,23 @@ export function Kpis({ user }: { user: User }) {
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {card('Approved to File', toFile, 'Ready for record filing', 'mint', 'allapps')}
         {card('Pending Org-wide', pendOrg, 'Awaiting manager/HR decision', 'warm', 'allapps')}
-        {card('On Leave Today', total, `${activeCount - total} staff available today`, 'sage', 'calendar')}
+        {card('On Leave Today', total, `${Math.max(0, activeCount - total)} staff available today`, 'sage', 'calendar')}
       </section>
     );
   }
 
   // HR Manager / GM: 3 clean clickable KPI cards with arrow affordance
-  const pendingLeaves = db.leaves.filter((l) => l.status === 'Pending');
-  const pending = pendingLeaves.length;
-  const stale = pendingLeaves.filter(
+  const orgPending = db.leaves.filter((l) => l.status === 'Pending');
+  const myQueue = orgPending.filter((l) => canDecide(l, user));
+  const stale = myQueue.filter(
     (l) => (Date.now() - new Date(l.submit + 'T00:00').getTime()) / 86400000 > 3,
   ).length;
 
   return (
     <section className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-      {card('Pending Approvals', pending, 'Open requests org-wide', 'mint', 'approvals')}
-      {card('On Leave Today', total, `${activeCount - total} staff available today`, 'sage', 'calendar')}
-      {card('Overdue (> 3d)', stale, 'Waiting longer than 3 days', 'warm', 'approvals')}
+      {card('Pending Approvals', myQueue.length, `Awaiting your stage (${orgPending.length} org-wide)`, 'mint', 'approvals')}
+      {card('On Leave Today', total, `${Math.max(0, activeCount - total)} staff available today`, 'sage', 'calendar')}
+      {card('Overdue (> 3d)', stale, 'In your queue > 3 days', 'warm', 'approvals')}
     </section>
   );
 }

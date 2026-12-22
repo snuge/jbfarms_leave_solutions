@@ -2,6 +2,7 @@ export type Role = 'EMPLOYEE' | 'SUPERVISOR' | 'MANAGER' | 'HR_MANAGER' | 'HR_OF
 
 export interface User {
   id: number;
+  authUserId?: string | null;
   name: string;
   email: string;
   title: string;
@@ -19,6 +20,7 @@ export interface User {
   must_change_password: boolean;
   staffId: string;
   photo: string | null;
+  photoPath?: string | null;
   prefs: { sound: boolean };
 }
 
@@ -48,6 +50,7 @@ export interface Leave {
   decidedAt: string | null;
   doc: string;
   docData: string;
+  docPath?: string;
   createdAt: string;
   chain: string[];
   stage: number;
@@ -61,6 +64,7 @@ export interface LeaveType {
   color: string;
   entitlement: number;
   docRequired: boolean;
+  eligibleGenders?: Array<'Female' | 'Male' | ''>;
   active: boolean;
 }
 
@@ -85,9 +89,11 @@ export interface Notification {
 export interface AuditEntry {
   id: number | string;
   at: string;
+  actorId?: number | null;
   actor: string;
   action: string;
   ref?: string;
+  dept?: string;
   prev?: string;
   hash?: string;
 }
@@ -99,6 +105,19 @@ export interface Email {
   at: string;
 }
 
+export interface AppSettings {
+  letter: {
+    officeAddr: string;
+    signName: string;
+    signTitle: string;
+  };
+  policy: {
+    annualNoticeDays: number;
+    forcePasswordChangeOnFirstLogin: boolean;
+    enforceEligibility: boolean;
+  };
+}
+
 export interface Db {
   users: User[];
   types: LeaveType[];
@@ -106,11 +125,13 @@ export interface Db {
   leaves: Leave[];
   entitlements: Entitlement[];
   departments: string[];
+  departmentCc?: Record<string, string>;
   deptSchedules?: Record<string, 'mon-fri' | 'mon-sat'>;
   notifications: Notification[];
   audit: AuditEntry[];
   emails: Email[];
   pushSubs: Array<{ userId: number | null; endpoint: string; at: string }>;
+  settings?: AppSettings;
   nextId: number;
   seedVersion: number;
   _ledgerHead?: string;

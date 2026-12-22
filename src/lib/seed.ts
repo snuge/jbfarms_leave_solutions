@@ -22,7 +22,7 @@ function mk(
 
 // Seed database, identical in content to the base version.
 export function buildSeed(): Db {
-  const users = SEED_USERS.map((u) => ({ ...u, reg_number: '', passwordHash: '', must_change_password: true as boolean }));
+  const users = SEED_USERS.map((u) => ({ ...u, reg_number: '', passwordHash: '', must_change_password: false as boolean }));
   const types = SEED_TYPES.map((t) => ({ ...t }));
   const hol = seedHolidays();
   const leaves: Leave[] = [
@@ -40,7 +40,14 @@ export function buildSeed(): Db {
     mk(11, 31, 'Exam Leave', offset(-5), offset(-5), 'Rejected', { reason: 'Study leave', comment: 'Please attach your exam timetable and reapply.', decidedBy: 30, decidedAt: offset(-4), doc: 'timetable.pdf', chain: STD, stage: 0, trail: [tr('SUPERVISOR', 30, 'Fatima Bello', 'Accounts Supervisor', 'Rejected', offset(-4), 'Please attach your exam timetable and reapply.')] }),
     mk(13, 25, 'Annual Leave', offset(-4), offset(-2), 'Cancelled', { reason: 'Travel plans changed', chain: ['MANAGER', 'HR_MANAGER'], stage: 0, trail: [] }),
   ];
-  const entitlements = users.flatMap((u) => types.map((t) => ({ userId: u.id, type: t.name, year: new Date().getFullYear(), days: t.entitlement })));
+  const entitlements = users.flatMap((u) =>
+    types.map((t) => ({
+      userId: u.id,
+      type: t.name,
+      year: new Date().getFullYear(),
+      days: t.name === 'Annual Leave' ? u.annualTier : t.entitlement,
+    })),
+  );
   return {
     users, types, holidays: hol, leaves, entitlements,
     departments: [...SEED_DEPARTMENTS],
@@ -56,7 +63,7 @@ export function buildSeed(): Db {
       { id: 9, userId: 59, title: 'Approval needed', body: 'Adaeze Okafor (HR Manager) submitted Annual Leave. Awaiting your approval.', at: todayISO(), read: false, actor: { id: 1, name: 'Adaeze Okafor', title: 'HR Manager' }, link: { view: 'approvals', leaveId: 10 } },
       { id: 10, userId: 16, title: 'Approved by manager', body: 'Tobi Falana (Crushing Manager) approved your Annual Leave. Next: HR Manager.', at: todayISO(), read: false, actor: { id: 14, name: 'Tobi Falana', title: 'Crushing Manager' }, link: { view: 'myapps', leaveId: 3 } },
     ],
-    audit: [{ id: 1, at: todayISO(), actor: 'System', action: 'Initial workspace data created for JB Farms Limited (59 staff, 5 roles)' }],
+    audit: [{ id: 1, at: todayISO(), actor: 'System', action: 'Leave system initialized for JB Farms Limited (59 staff accounts)' }],
     emails: [
       { to: 'supervisor.ops@jbfarms.ng', subject: 'New leave request to review', body: 'Tunde Alabi applied for Annual Leave. Please review in JB Farms Leave Management.', at: todayISO() },
       { to: 'hr@jbfarms.ng', subject: 'Leave needs final approval', body: 'Olumide Bakare applied for Annual Leave. Please give final approval in JB Farms Leave Management.', at: todayISO() },

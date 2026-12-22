@@ -1,9 +1,9 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 
-export function Card({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
+export function Card({ children, className = '', ...props }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
   return (
     <div
-      id={id}
+      {...props}
       className={`rounded-2xl border border-emerald-950/[0.08] dark:border-white/[0.08] bg-white/95 dark:bg-[#171c1a]/95 backdrop-blur-xs p-5 shadow-[0_2px_10px_rgba(11,77,54,0.045)] ${className}`}
     >
       {children}

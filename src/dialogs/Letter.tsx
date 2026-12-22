@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { letterFor } from '../lib/letter';
 import { useDb } from '../lib/db';
 import { Dlg, DlgHead } from '../components/Dlg';
@@ -12,6 +13,18 @@ export function LetterDialog() {
   if (!l || l.status !== 'Approved') return null;
   const u = db.users.find((x) => x.id === l.userId) ?? { name: '', dept: '', role: 'EMPLOYEE' as const };
   const { html } = letterFor(l, u);
+
+  const printLetter = () => {
+    document.body.classList.add('printing-letter');
+    const cleanup = () => {
+      document.body.classList.remove('printing-letter');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    window.setTimeout(cleanup, 1500);
+  };
+
   return (
     <Dlg open onClose={closeModal} wide>
       <DlgHead title="Leave letter" onClose={closeModal} />
@@ -28,7 +41,7 @@ export function LetterDialog() {
         >
           Copy text
         </Button>
-        <Button variant="primary" onClick={() => window.print()}>Print / Save PDF</Button>
+        <Button variant="primary" onClick={printLetter}>Print / Save PDF</Button>
       </div>
     </Dlg>
   );
@@ -37,9 +50,15 @@ export function LetterDialog() {
 export function LetterPrintRoot() {
   const db = useDb();
   const { modal } = useUI();
-  if (modal.name !== 'letter') return <div id="letterPrint" className="hidden" aria-hidden="true" />;
-  const l = db.leaves.find((x) => x.id === modal.id);
-  if (!l || l.status !== 'Approved') return <div id="letterPrint" className="hidden" aria-hidden="true" />;
-  const u = db.users.find((x) => x.id === l.userId) ?? { name: '', dept: '', role: 'EMPLOYEE' as const };
-  return <div id="letterPrint" className="hidden" aria-hidden="true" dangerouslySetInnerHTML={{ __html: letterFor(l, u).html }} />;
+  if (typeof document === 'undefined') return null;
+  const l = modal.name === 'letter' ? db.leaves.find((x) => x.id === modal.id) : undefined;
+  const u = l && l.status === 'Approved'
+    ? db.users.find((x) => x.id === l.userId) ?? { name: '', dept: '', role: 'EMPLOYEE' as const }
+    : null;
+  const content = l && u ? (
+    <div id="letterPrint" className="hidden" aria-hidden="true" dangerouslySetInnerHTML={{ __html: letterFor(l, u).html }} />
+  ) : (
+    <div id="letterPrint" className="hidden" aria-hidden="true" />
+  );
+  return createPortal(content, document.body);
 }

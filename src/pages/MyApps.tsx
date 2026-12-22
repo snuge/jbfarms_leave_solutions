@@ -1,6 +1,6 @@
 import type { User } from '../types';
 import { fmt, period, statusLabel, stepLabel, todayISO } from '../lib/core';
-import { ensureChain, stageApprover, useDb, userById, workingDays } from '../lib/db';
+import { currentStageIndex, stageApprover, useDb, userById, workingDays } from '../lib/db';
 import { cancelLeave } from '../lib/workflow';
 import { useHighlight } from '../components/highlight';
 import { Button, Card, PageHeader, StatusPill } from '../components/ui';
@@ -10,7 +10,9 @@ export function MyApps({ user }: { user: User }) {
   const db = useDb();
   const { setModal, showView, toast } = useUI();
   useHighlight('myapps');
-  const rows = db.leaves.filter((l) => l.userId === user.id).sort((a, b) => b.submit.localeCompare(a.submit));
+  const rows = db.leaves
+    .filter((l) => l.userId === user.id)
+    .sort((a, b) => b.submit.localeCompare(a.submit) || b.id - a.id);
 
   return (
     <section id="view-myapps">
@@ -29,14 +31,14 @@ export function MyApps({ user }: { user: User }) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" id="myTbody">
           {rows.map((l) => {
-            ensureChain(l);
             const wd = workingDays(l.start, l.end, userById(l.userId)?.dept);
-            const steps = ['Submitted', ...l.chain.map(stepLabel)];
-            const doneSteps = l.status === 'Approved' ? steps.length : l.status === 'Pending' ? Math.min(steps.length, l.stage + 1) : 1;
+            const steps = ['Submitted', ...(l.chain || []).map(stepLabel)];
+            const stIdx = currentStageIndex(l);
+            const doneSteps = l.status === 'Approved' ? steps.length : l.status === 'Pending' ? Math.min(steps.length, stIdx + 1) : 1;
             const pct = Math.round((doneSteps / Math.max(1, steps.length)) * 100);
             const holder = l.status === 'Pending' ? stageApprover(l) : null;
             return (
-              <Card key={l.id} className="flex flex-col gap-4">
+              <Card key={l.id} data-detail={l.id} className="flex flex-col gap-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{l.type}</div>
@@ -68,6 +70,9 @@ export function MyApps({ user }: { user: User }) {
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'progress', id: l.id })}>Progress</Button>
                     <Button variant="link" size="sm" onClick={() => setModal({ name: 'detail', id: l.id })}>View</Button>
+                    {l.status === 'Pending' ? (
+                      <Button variant="link" size="sm" onClick={() => setModal({ name: 'newLeave', editId: l.id })}>Edit</Button>
+                    ) : null}
                     {l.status === 'Approved' ? (
                       <Button variant="primary" size="sm" onClick={() => setModal({ name: 'letter', id: l.id })}>Leave letter</Button>
                     ) : null}
@@ -77,8 +82,10 @@ export function MyApps({ user }: { user: User }) {
                       variant="link"
                       size="sm"
                       className="text-red-600! dark:text-red-400!"
-                      onClick={() => {
-                        if (confirm('Cancel this leave request? If approved, the balance will be restored.')) toast(cancelLeave(l.id, user).message);
+                      onClick={async () => {
+                        if (!confirm('Cancel this leave request? If approved, the balance will be restored.')) return;
+                        const r = await cancelLeave(l.id, user);
+                        toast(r.message);
                       }}
                     >
                       Cancel

@@ -16,7 +16,9 @@ export function Team({ user }: { user: User }) {
   const [sf, setSf] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  let rows = db.leaves.filter((l) => teamIds.includes(l.userId));
+  let rows = db.leaves
+    .filter((l) => teamIds.includes(l.userId))
+    .sort((a, b) => b.submit.localeCompare(a.submit) || b.id - a.id);
   if (emp) rows = rows.filter((l) => l.userId === +emp);
   if (sf) rows = rows.filter((l) => l.status === sf);
   if (from) rows = rows.filter((l) => l.end >= from);
@@ -60,7 +62,7 @@ export function Team({ user }: { user: User }) {
               {rows.map((l) => {
                 const u = userById(l.userId);
                 return (
-                  <tr key={l.id} className="hover:bg-gray-50/80 dark:hover:bg-zinc-800/40">
+                  <tr key={l.id} data-detail={l.id} className="hover:bg-gray-50/80 dark:hover:bg-zinc-800/40">
                     <td className="py-2.5 px-2">
                       <div className="flex items-center gap-2.5">
                         <Avatar name={u?.name || '?'} photo={u?.photo} size={28} fontSize={10} />

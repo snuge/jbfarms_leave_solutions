@@ -1,5 +1,5 @@
 /* JB Farms Leave Management service worker. Network-first with offline cache fallback. */
-const JB_SW_VERSION = 'jb-leave-2026-12-09-r2';
+const JB_SW_VERSION = 'jb-leave-2026-12-22-r3';
 const SHELL = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

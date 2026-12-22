@@ -33,7 +33,7 @@ export function Approvals({ user }: { user: User }) {
             const u = userById(l.userId);
             const wd = workingDays(l.start, l.end, u?.dept);
             return (
-              <Card key={l.id} className="flex flex-col gap-4">
+              <Card key={l.id} data-detail={l.id} className="flex flex-col gap-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Avatar name={u?.name || '?'} photo={u?.photo} size={38} fontSize={12} />

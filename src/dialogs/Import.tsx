@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import type { User } from '../types';
 import { csvDownload } from '../lib/core';
-import { audit, getDb, notify, saveDb } from '../lib/db';
+import { audit, getDb, invokeManageStaff, notify, saveDb } from '../lib/db';
 import {
   applyImportRows, downloadTemplateCsv, downloadTemplateXlsx, parseImportFile,
   validateRows, type ImportRow,
 } from '../lib/importXlsx';
+import { isSupabaseConfigured } from '../lib/supabase';
 import { Dlg, DlgHead } from '../components/Dlg';
 import { Badge, Button } from '../components/ui';
 import { useUI } from '../state/ui';
@@ -18,9 +19,21 @@ export function ImportDialog({ user }: { user: User }) {
   const [errOnly, setErrOnly] = useState(false);
   const [update, setUpdate] = useState(false);
   const [newDept, setNewDept] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [done, setDone] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+
   if (modal.name !== 'import') return null;
+
+  const closeAndReset = () => {
+    setStep(1);
+    setRows([]);
+    setFileName('');
+    setErrOnly(false);
+    setDone('');
+    setImporting(false);
+    closeModal();
+  };
 
   const counts = (() => {
     const c = { ok: 0, warn: 0, err: 0 };
@@ -53,9 +66,11 @@ export function ImportDialog({ user }: { user: User }) {
   }
 
   return (
-    <Dlg open onClose={() => { setStep(1); setRows([]); closeModal(); }} wide>
-      <DlgHead title="Import employees" onClose={closeModal} />
-      <p className="text-xs text-gray-500 dark:text-zinc-400 m-0 mb-4">Excel (.xlsx, .xls) or CSV, max 5 MB / 2,000 rows. Nothing leaves this device.</p>
+    <Dlg open onClose={closeAndReset} wide>
+      <DlgHead title="Import employees" onClose={closeAndReset} />
+      <p className="text-xs text-gray-500 dark:text-zinc-400 m-0 mb-4">
+        Excel (.xlsx, .xls) or CSV, max 5 MB / 2,000 rows.
+      </p>
 
       {step === 1 ? (
         <div className="flex flex-col gap-4">
@@ -140,11 +155,55 @@ export function ImportDialog({ user }: { user: User }) {
             </table>
           </div>
           <div className="flex justify-between pt-3 border-t border-gray-100 dark:border-zinc-800">
-            <Button variant="ghost" type="button" onClick={() => setStep(1)}>← Back</Button>
+            <Button variant="ghost" type="button" disabled={importing} onClick={() => setStep(1)}>← Back</Button>
             <Button
               variant="primary"
               type="button"
-              onClick={() => {
+              disabled={importing}
+              onClick={async () => {
+                if (isSupabaseConfigured) {
+                  setImporting(true);
+                  const payloadRows = rows.filter((r) => !r.errors.length && r.action !== 'skip').map((r) => ({
+                    action: r.action,
+                    matchId: r.matchId,
+                    name: r.name,
+                    reg: r.reg,
+                    email: r.email,
+                    title: r.title,
+                    dept: r.dept,
+                    role: r.role,
+                    staffId: r.staffId,
+                    supId: r.supId,
+                    gender: r.gender,
+                    status: r.status,
+                    joined: r.joined,
+                    tier: r.tier,
+                  }));
+                  const res = await invokeManageStaff<{
+                    ok: boolean;
+                    message?: string;
+                    created?: number;
+                    updated?: number;
+                    skipped?: number;
+                    newDepts?: string[];
+                  }>({
+                    action: 'bulk_import',
+                    createDept: newDept,
+                    rows: payloadRows,
+                  });
+                  setImporting(false);
+                  if (!res.ok) {
+                    toast(res.message || 'Bulk import failed.');
+                    return;
+                  }
+                  const skippedTotal = (res.skipped || 0) + rows.filter((r) => r.action === 'skip').length;
+                  const summary = `${res.created || 0} created, ${res.updated || 0} updated, ${skippedTotal} skipped.${res.newDepts?.length ? ' New departments: ' + res.newDepts.join(', ') : ''}`;
+                  toast('Import complete.');
+                  setDone(summary);
+                  setStep(3);
+                  return;
+                }
+
                 const d = getDb();
                 const r = applyImportRows(d, rows, newDept);
                 audit(user, `Bulk import: ${r.created} created, ${r.updated} updated, ${r.skipped} skipped${r.newDepts.length ? ' (new departments: ' + r.newDepts.join(', ') + ')' : ''}`);
@@ -155,7 +214,7 @@ export function ImportDialog({ user }: { user: User }) {
                 setStep(3);
               }}
             >
-              Import
+              {importing ? 'Importing...' : 'Import'}
             </Button>
           </div>
         </div>
@@ -176,7 +235,7 @@ export function ImportDialog({ user }: { user: User }) {
             >
               Download error report (csv)
             </Button>
-            <Button variant="primary" type="button" onClick={() => { setStep(1); setRows([]); closeModal(); showView('employees'); }}>Done</Button>
+            <Button variant="primary" type="button" onClick={() => { closeAndReset(); showView('employees'); }}>Done</Button>
           </div>
         </div>
       ) : null}

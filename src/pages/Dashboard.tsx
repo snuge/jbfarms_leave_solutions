@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { Leave, User } from '../types';
 import { iso, period, statusLabel, stepLabel } from '../lib/core';
-import { balance, canDecide, deptSchedule, isHoliday, nextWorkday, useDb, userById, visibleLeavesFor, workingDays } from '../lib/db';
-import { eligibleTypeKeys } from '../lib/policy';
-import { typeKeyForName } from '../lib/config';
+import { balance, canDecide, currentStageIndex, deptSchedule, isHoliday, nextWorkday, useDb, userById, visibleLeavesFor, workingDays } from '../lib/db';
+import { eligibleLeaveTypes } from '../lib/policy';
 import { useHighlight } from '../components/highlight';
 import { Kpis } from '../components/Kpis';
 import { MonthCal, useCalState } from '../components/Cal';
@@ -144,7 +143,8 @@ function PendingDecisionsTriage({
   const activeDays = activeLeave && activeUser ? workingDays(activeLeave.start, activeLeave.end, activeUser.dept) : 0;
   const activeAge = activeLeave ? Math.floor((Date.now() - new Date(activeLeave.submit + 'T00:00').getTime()) / 86400000) : 0;
   const activeOverdue = activeAge > 3;
-  const activeStep = activeLeave ? activeLeave.chain[Math.min(activeLeave.stage, activeLeave.chain.length - 1)] : '';
+  const activeStageIdx = activeLeave ? currentStageIndex(activeLeave) : 0;
+  const activeStep = activeLeave ? activeLeave.chain[Math.min(activeStageIdx, Math.max(0, activeLeave.chain.length - 1))] : '';
   const activeColor = activeLeave ? typeColor(activeLeave.type) : '#1b6546';
 
   return (
@@ -176,6 +176,7 @@ function PendingDecisionsTriage({
               <button
                 key={l.id}
                 type="button"
+                data-detail={l.id}
                 onClick={() => setSelectedId(l.id)}
                 className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors border-l-[3px] ${
                   isSel
@@ -250,8 +251,8 @@ function PendingDecisionsTriage({
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-950/[0.06] dark:border-white/[0.06]">
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 {activeLeave.chain.map((st, idx) => {
-                  const done = idx < activeLeave.stage;
-                  const current = idx === activeLeave.stage;
+                  const done = idx < activeStageIdx;
+                  const current = idx === activeStageIdx;
                   return (
                     <span key={st + idx} className="inline-flex items-center gap-1">
                       <span
@@ -497,12 +498,16 @@ export function Dashboard({ user }: { user: User }) {
     .sort((a, b) => b.submit.localeCompare(a.submit) || b.id - a.id)
     .slice(0, 5);
 
+  const isOrgViewer = user.role === 'HR_MANAGER' || user.role === 'HR_OFFICER' || Boolean(user.isGM);
+
   const recentTableCard = (
     <Card className="xl:col-span-7 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="text-[13px] font-semibold text-gray-900 dark:text-gray-100 m-0">Recent Leave Activity</h2>
-          <Button variant="link" size="sm" onClick={() => showView('allapps')}>All requests →</Button>
+          <Button variant="link" size="sm" onClick={() => showView(isOrgViewer ? 'allapps' : 'team')}>
+            {isOrgViewer ? 'All requests →' : 'Team history →'}
+          </Button>
         </div>
 
         <div className="overflow-x-auto">
@@ -524,6 +529,7 @@ export function Dashboard({ user }: { user: User }) {
                 return (
                   <tr
                     key={l.id}
+                    data-detail={l.id}
                     onClick={() => setModal({ name: 'detail', id: l.id })}
                     className="cursor-pointer hover:bg-[#f4f8f5] dark:hover:bg-white/[0.03] transition-colors"
                   >
@@ -567,9 +573,11 @@ export function Dashboard({ user }: { user: User }) {
 
   // Employee Dashboard
   if (isEmp) {
-    const eligKeys = eligibleTypeKeys(user);
-    const applyTypes = db.types.filter((t) => t.active && eligKeys.includes(typeKeyForName(t.name) as never));
-    const myApps = db.leaves.filter((l) => l.userId === user.id).slice(-4).reverse();
+    const applyTypes = eligibleLeaveTypes(user, db.types);
+    const myApps = db.leaves
+      .filter((l) => l.userId === user.id)
+      .sort((a, b) => b.submit.localeCompare(a.submit) || b.id - a.id)
+      .slice(0, 4);
 
     return (
       <section id="view-dashboard" className="flex flex-col gap-5">
@@ -584,16 +592,18 @@ export function Dashboard({ user }: { user: User }) {
               </div>
               {myApps.length ? (
                 <div className="divide-y divide-emerald-950/[0.06] dark:divide-white/[0.06]">
-                  {myApps.map((l) => (
-                    <div key={l.id} className="py-2.5 flex items-center justify-between gap-3">
+                  {myApps.map((l) => {
+                    const stIdx = currentStageIndex(l);
+                    return (
+                    <div key={l.id} data-detail={l.id} className="py-2.5 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 text-xs font-semibold text-gray-900 dark:text-gray-100">
                           <span className="w-2 h-2 rounded-full shrink-0" style={{ background: typeColor(l.type) }} />
                           <span className="truncate">{l.type}</span>
                           <span className="text-gray-400 font-normal">· {period(l)}</span>
                         </div>
-                        {l.status === 'Pending' && l.chain[l.stage] ? (
-                          <div className="text-[11px] text-gray-400 pl-4 mt-0.5">Awaiting {stepLabel(l.chain[l.stage])}</div>
+                        {l.status === 'Pending' && l.chain[stIdx] ? (
+                          <div className="text-[11px] text-gray-400 pl-4 mt-0.5">Awaiting {stepLabel(l.chain[stIdx])}</div>
                         ) : null}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -601,7 +611,8 @@ export function Dashboard({ user }: { user: User }) {
                         <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'progress', id: l.id })}>Track</Button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="py-6 text-center">
@@ -654,7 +665,10 @@ export function Dashboard({ user }: { user: User }) {
 
   // HR Officer Dashboard
   if (isOfficer) {
-    const readyToFile = db.leaves.filter((l) => l.status === 'Approved').slice().reverse().slice(0, 4);
+    const allApproved = db.leaves
+      .filter((l) => l.status === 'Approved')
+      .sort((a, b) => (b.decidedAt || b.submit).localeCompare(a.decidedAt || a.submit) || b.id - a.id);
+    const readyToFile = allApproved.slice(0, 4);
     return (
       <section id="view-dashboard" className="flex flex-col gap-5">
         <div id="dashKpis"><Kpis user={user} /></div>
@@ -663,7 +677,7 @@ export function Dashboard({ user }: { user: User }) {
           <div className="flex items-center justify-between gap-3 mb-3.5">
             <div className="flex items-center gap-2">
               <h2 className="text-[13px] font-semibold text-gray-900 dark:text-gray-100 m-0">Ready to File</h2>
-              <Badge tone="green">{readyToFile.length}</Badge>
+              <Badge tone="green">{allApproved.length}</Badge>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'emp', id: null })}>+ Add Staff</Button>
@@ -675,7 +689,7 @@ export function Dashboard({ user }: { user: User }) {
               const u = userById(l.userId);
               if (!u) return null;
               return (
-                <div key={l.id} className="rounded-xl border border-emerald-950/[0.08] dark:border-white/[0.08] bg-[#f7fbf8] dark:bg-white/[0.03] p-3.5 flex flex-col justify-between gap-3">
+                <div key={l.id} data-detail={l.id} className="rounded-xl border border-emerald-950/[0.08] dark:border-white/[0.08] bg-[#f7fbf8] dark:bg-white/[0.03] p-3.5 flex flex-col justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Avatar name={u.name} photo={u.photo} size={30} fontSize={10.5} />
                     <div className="min-w-0">

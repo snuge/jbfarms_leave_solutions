@@ -74,10 +74,24 @@
   margin: 0 0 11px;
 }
 @media print {
-  body > *:not(#letterPrint) {
+  body.printing-letter > *:not(#letterPrint) {
     display: none !important;
   }
-  #letterPrint {
+  body.printing-letter #letterPrint {
+    display: block !important;
+  }
+  body:not(.printing-letter) #letterPrint {
+    display: none !important;
+  }
+  body:not(.printing-letter) #sidebar,
+  body:not(.printing-letter) header,
+  body:not(.printing-letter) .no-print {
+    display: none !important;
+  }
+  body:not(.printing-letter) #appShell,
+  body:not(.printing-letter) main {
+    height: auto !important;
+    overflow: visible !important;
     display: block !important;
   }
   .letter-paper {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { User } from '../types';
 import { todayISO } from '../lib/core';
-import { audit, getDb, saveDb, useDb } from '../lib/db';
+import { addHoliday, removeHoliday, useDb } from '../lib/db';
 import { Badge, Button, Card, INPUT_CLS, PageHeader } from '../components/ui';
 import { useUI } from '../state/ui';
 
@@ -10,6 +10,7 @@ export function Holidays({ user }: { user: User }) {
   const { toast } = useUI();
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
   const rows = [...db.holidays].sort((a, b) => a.date.localeCompare(b.date));
   const today = todayISO();
 
@@ -22,20 +23,21 @@ export function Holidays({ user }: { user: User }) {
           <form
             id="holForm"
             className="flex flex-wrap items-center gap-2"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              const d = getDb();
-              d.holidays.push({ date, name });
-              audit(user, `Added holiday ${name} (${date})`);
-              saveDb();
-              setDate('');
-              setName('');
-              toast('Holiday added');
+              setSaving(true);
+              const res = await addHoliday(user, date, name);
+              setSaving(false);
+              toast(res.message);
+              if (res.ok) {
+                setDate('');
+                setName('');
+              }
             }}
           >
-            <input required type="date" name="date" className={INPUT_CLS + ' w-36! py-1.5! text-xs!'} value={date} onChange={(e) => setDate(e.target.value)} />
-            <input required name="name" placeholder="Holiday name..." className={INPUT_CLS + ' w-44! py-1.5! text-xs!'} value={name} onChange={(e) => setName(e.target.value)} />
-            <Button type="submit" variant="primary">+ Add</Button>
+            <input required type="date" name="date" disabled={saving} className={INPUT_CLS + ' w-36! py-1.5! text-xs!'} value={date} onChange={(e) => setDate(e.target.value)} />
+            <input required name="name" disabled={saving} placeholder="Holiday name..." className={INPUT_CLS + ' w-44! py-1.5! text-xs!'} value={name} onChange={(e) => setName(e.target.value)} />
+            <Button type="submit" variant="primary" disabled={saving}>+ Add</Button>
           </form>
         }
       />
@@ -62,13 +64,14 @@ export function Holidays({ user }: { user: User }) {
               </div>
               <button
                 title="Remove holiday"
-                onClick={() => {
-                  const d = getDb();
-                  d.holidays = d.holidays.filter((x) => x.date !== h.date);
-                  audit(user, `Removed holiday ${h.name} (${h.date})`);
-                  saveDb();
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  const res = await removeHoliday(user, h.date, h.name);
+                  setSaving(false);
+                  toast(res.message);
                 }}
-                className="w-7 h-7 rounded-lg grid place-items-center text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 text-xs shrink-0"
+                className="w-7 h-7 rounded-lg grid place-items-center text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15 text-xs shrink-0 disabled:opacity-40"
               >
                 ✕
               </button>

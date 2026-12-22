@@ -6,7 +6,6 @@ export const DEFAULT_PASSWORD = 'password';
 export const FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN = true;
 export const APP_VERSION = 'V15';
 export const VAPID_PUBLIC_KEY: string | null = null;
-export const EMAIL_ENABLED = false;
 export const ANNUAL_NOTICE_DAYS = 14;
 export const DEFAULT_ANNUAL_TIER = 10;
 
@@ -35,9 +34,11 @@ export const TYPE_KEYS: Record<string, string> = {
 };
 
 export function typeKeyForName(name: string): string {
-  const lower = (name || '').trim().toLowerCase();
+  const lower = String(name || '').trim().toLowerCase();
   if (lower === 'study / exam leave' || lower === 'study leave' || lower === 'exam leave') return 'exam';
-  for (const k of Object.keys(TYPE_KEYS)) if (TYPE_KEYS[k].toLowerCase() === lower) return k;
+  for (const k of Object.keys(TYPE_KEYS)) {
+    if (TYPE_KEYS[k].toLowerCase() === lower) return k;
+  }
   return name;
 }
 
@@ -56,5 +57,5 @@ export const CC_BY_DEPT: Record<string, string> = {
 };
 
 export const OFFICE_ADDR = '8, Okuwa Avenue off Okun-Owa Road, Odogbolu';
-export const SIGN_NAME = 'Michael Ojogun';
-export const SIGN_TITLE = 'Head, HR/Admin';
+export const SIGN_NAME = 'Adaeze Okafor';
+export const SIGN_TITLE = 'HR Manager';

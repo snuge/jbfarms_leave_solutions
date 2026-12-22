@@ -100,16 +100,16 @@ reference, dates, and sign-off block, ready for the file.
 
 ### Data and troubleshooting
 
-- Records are kept in the browser's local store on the device you use. Keep
-  using the same browser, or re-import staff data where needed.
-- If a "saving failed" warning appears, the last change may not survive a
-  reload: free browser space, stay on the page, and retry.
+- Records, approvals, supporting documents, and notifications are stored in
+  Supabase (Postgres + Auth + Storage) and sync across devices in real time.
+- If a sync warning banner appears, check your internet connection and retry
+  the last action.
 - Forgotten reg numbers follow the `JB` plus digits pattern; HR can confirm
-  them from the employee directory.
+  them or reset a staff password from the employee directory.
 
 ### For the site owner (short technical note)
 
 The code lives at `snuge/jbfarms_leave_solutions` (branch `main`) and deploys
 from there. Every push is built and checked by GitHub Actions; the live site
-is the Vercel project connected to that repo. Demo sign-in: `JB1001` /
-`password`.
+is the Vercel project connected to that repo. Demo sign-in details are issued
+by the site owner, not published here.

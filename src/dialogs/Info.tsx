@@ -1,7 +1,8 @@
 import type { Leave, User } from '../types';
-import { fmt, period, stepLabel, whoLabel } from '../lib/core';
-import { ensureChain, resolveStep, stageApprover, useDb, userById, workingDays } from '../lib/db';
-import { awaitingLabel } from '../lib/workflow';
+import { fmt, period, stepLabel, todayISO, whoLabel } from '../lib/core';
+import { canDecide, currentStageIndex, resolveStep, stageApprover, useDb, userById, workingDays } from '../lib/db';
+import { awaitingLabel, cancelLeave } from '../lib/workflow';
+import { roleLabel } from '../state/session';
 import { Avatar } from '../components/Avatar';
 import { Dlg, DlgHead } from '../components/Dlg';
 import { Badge, Button, StatusPill } from '../components/ui';
@@ -10,7 +11,6 @@ import { useUI } from '../state/ui';
 export function canViewDoc(l: Leave, u: User | null): boolean {
   if (!l || !l.doc || !u) return false;
   if (l.userId === u.id) return true;
-  ensureChain(l);
   if (u.role === 'HR_MANAGER' || u.isGM || u.role === 'HR_OFFICER') return true;
   for (const s of l.chain || []) {
     const a = resolveStep(userById(l.userId), s);
@@ -38,20 +38,28 @@ export { TrailTimeline };
 
 export function DetailDialog({ user }: { user: User }) {
   const db = useDb();
-  const { modal, setModal, closeModal } = useUI();
+  const { modal, setModal, closeModal, toast } = useUI();
   if (modal.name !== 'detail') return null;
   const l = db.leaves.find((x) => x.id === modal.id);
   if (!l) return null;
-  ensureChain(l);
   const u = userById(l.userId);
   const decider = l.decidedBy ? userById(l.decidedBy) : undefined;
+  const holder = stageApprover(l);
+  const isHrOrGm = user.role === 'HR_MANAGER' || Boolean(user.isGM);
+  const canStageDecide = canDecide(l, user, false);
+  const canOverride = isHrOrGm && l.status === 'Pending' && l.userId !== user.id && !canStageDecide;
+  const canEdit = l.status === 'Pending' && (l.userId === user.id || isHrOrGm);
+  const canCancel =
+    (l.userId === user.id || isHrOrGm) &&
+    (l.status === 'Pending' || (l.status === 'Approved' && (l.start > todayISO() || isHrOrGm)));
+
   return (
     <Dlg open onClose={closeModal}>
       <DlgHead title="Application detail" onClose={closeModal} />
       <div className="flex flex-col gap-4 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <strong className="text-sm text-gray-900 dark:text-gray-100">{u?.name || ''}</strong>
-          <Button variant="link" size="sm" onClick={() => { closeModal(); setModal({ name: 'newLeave', type: l.type }); }}>{l.type}</Button>
+          <Badge tone="neutral">{l.type}</Badge>
           <StatusPill status={l.status} />
         </div>
         <div className="text-gray-500 dark:text-zinc-400">
@@ -72,18 +80,50 @@ export function DetailDialog({ user }: { user: User }) {
 
         <div className="pl-4 border-l-2 border-gray-200 dark:border-zinc-700 flex flex-col gap-2 text-xs">
           <div><strong>Submitted</strong> — {fmt(l.submit)} by {u?.name || ''}</div>
-          <div><strong>Routed to</strong> — {(stageApprover(l) || {}).name || whoLabel(stageApprover(l)) || '—'}</div>
+          <div><strong>Routed to</strong> — {holder ? whoLabel(holder) : '—'}</div>
           <div><strong>{l.status === 'Pending' ? awaitingLabel(l) : l.status}</strong>{l.decidedAt ? ' — ' + fmt(l.decidedAt) : ''}</div>
           <div><strong>Trail</strong> — {(l.trail || []).map((t) => `${stepLabel(t.step)}: ${t.action} by ${t.name}`).join(' → ') || 'Awaiting first approver'}</div>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800">
-          {(user.role === 'HR_MANAGER' || user.isGM) && l.status === 'Pending' ? (
-            <Button variant="ghost" onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: true })}>HR override</Button>
-          ) : null}
-          {l.status === 'Approved' ? (
-            <Button variant="primary" onClick={() => setModal({ name: 'letter', id: l.id })}>Leave letter</Button>
-          ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-100 dark:border-zinc-800">
+          <div className="flex flex-wrap gap-1.5">
+            {canEdit ? (
+              <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'newLeave', editId: l.id })}>Edit</Button>
+            ) : null}
+            {canCancel ? (
+              <Button
+                variant="link"
+                size="sm"
+                className="text-red-600! dark:text-red-400!"
+                onClick={async () => {
+                  if (!confirm('Cancel this leave request? If approved, the balance will be restored.')) return;
+                  const r = await cancelLeave(l.id, user);
+                  toast(r.message);
+                  if (r.ok) closeModal();
+                }}
+              >
+                Cancel leave
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {canStageDecide ? (
+              <>
+                <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'decide', id: l.id, action: 'Rejected', override: false })}>Reject</Button>
+                <Button variant="primary" size="sm" onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: false })}>Approve</Button>
+              </>
+            ) : null}
+            {canOverride ? (
+              <>
+                <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'decide', id: l.id, action: 'Rejected', override: true })}>HR override reject</Button>
+                <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'decide', id: l.id, action: 'Approved', override: true })}>HR override approve</Button>
+              </>
+            ) : null}
+            {l.status === 'Approved' ? (
+              <Button variant="primary" size="sm" onClick={() => setModal({ name: 'letter', id: l.id })}>Leave letter</Button>
+            ) : null}
+          </div>
         </div>
       </div>
     </Dlg>
@@ -92,14 +132,14 @@ export function DetailDialog({ user }: { user: User }) {
 
 export function StaffDialog({ user }: { user: User }) {
   const db = useDb();
-  const { modal, closeModal } = useUI();
-  void user;
+  const { modal, setModal, closeModal } = useUI();
   if (modal.name !== 'staff') return null;
   const u = userById(modal.id);
   if (!u) return null;
   const sup = userById(u.supervisorId);
   const mgr = db.users.find((x) => x.active && x.role === 'MANAGER' && !x.isGM && x.dept === u.dept);
   const yrs = u.dateJoined ? (Date.now() - new Date(u.dateJoined + 'T00:00').getTime()) / 31557600000 : null;
+  const canEditStaff = user.role === 'HR_MANAGER' || user.role === 'HR_OFFICER' || Boolean(user.isGM);
   return (
     <Dlg open onClose={closeModal}>
       <DlgHead title="Staff info" onClose={closeModal} />
@@ -113,13 +153,18 @@ export function StaffDialog({ user }: { user: User }) {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 rounded-xl bg-gray-50 dark:bg-zinc-900 p-3.5">
-          <div><div className="text-[11px] text-gray-400">Role</div><div className="mt-1"><Badge tone="green">{u.role}</Badge></div></div>
+          <div><div className="text-[11px] text-gray-400">Role</div><div className="mt-1"><Badge tone="green">{roleLabel(u.role, u.isGM)}</Badge></div></div>
           <div><div className="text-[11px] text-gray-400">Annual Tier</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-1">{u.annualTier || 10} days</div></div>
           <div><div className="text-[11px] text-gray-400">Supervisor</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5">{sup ? sup.name : '—'}</div></div>
           <div><div className="text-[11px] text-gray-400">Head of Dept</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5">{mgr ? mgr.name : '—'}</div></div>
           <div><div className="text-[11px] text-gray-400">Status</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5">{u.employmentStatus || '—'}</div></div>
           <div><div className="text-[11px] text-gray-400">Date Joined</div><div className="font-semibold text-gray-900 dark:text-gray-100 mt-0.5">{u.dateJoined ? fmt(u.dateJoined) : '—'}{yrs == null ? '' : ` (${Math.floor(yrs)}y)`}</div></div>
         </div>
+        {canEditStaff ? (
+          <div className="flex justify-end pt-2 border-t border-gray-100 dark:border-zinc-800">
+            <Button variant="ghost" size="sm" onClick={() => setModal({ name: 'emp', id: u.id })}>Edit profile</Button>
+          </div>
+        ) : null}
       </div>
     </Dlg>
   );
@@ -131,14 +176,15 @@ export function ProgressDialog() {
   if (modal.name !== 'progress') return null;
   const l = db.leaves.find((x) => x.id === modal.id);
   if (!l) return null;
-  ensureChain(l);
   const u = userById(l.userId);
-  const steps = ['Submitted'].concat(l.chain.map(stepLabel));
+  const chain = l.chain || [];
+  const activeStage = currentStageIndex(l);
+  const steps = ['Submitted'].concat(chain.map(stepLabel));
   const stateAt = (i: number): string => {
     if (l.status === 'Cancelled') return i === 0 ? 'done' : 'skipped';
     if (l.status === 'Rejected') {
-      const rej = l.trail.slice().reverse().find((t) => t.action === 'Rejected');
-      const rStep = rej ? l.chain.indexOf(rej.step) : -1;
+      const rej = (l.trail || []).slice().reverse().find((t) => t.action === 'Rejected');
+      const rStep = rej ? chain.indexOf(rej.step) : -1;
       if (i === 0) return 'done';
       if (rStep >= 0) {
         if (i - 1 < rStep) return 'done';
@@ -149,8 +195,8 @@ export function ProgressDialog() {
     }
     if (l.status === 'Approved') return 'done';
     if (i === 0) return 'done';
-    if (i - 1 < l.stage) return 'done';
-    if (i - 1 === l.stage) return 'current';
+    if (i - 1 < activeStage) return 'done';
+    if (i - 1 === activeStage) return 'current';
     return 'waiting';
   };
   const doneCount = steps.filter((_, i) => stateAt(i) === 'done').length;
@@ -158,10 +204,10 @@ export function ProgressDialog() {
   const holder = l.status === 'Pending'
     ? (() => {
       const h = stageApprover(l);
-      return h ? `${h.name} (${h.title || stepLabel(l.chain[Math.min(l.stage, l.chain.length - 1)])})` : '—';
+      return h ? `${h.name} (${h.title || stepLabel(chain[Math.min(activeStage, Math.max(0, chain.length - 1))])})` : '—';
     })()
-    : l.status === 'Approved' ? 'Fully approved' : l.status === 'Rejected' ? 'Rejected' : '—';
-  const rej = l.trail.slice().reverse().find((t) => t.action === 'Rejected');
+    : l.status === 'Approved' ? 'Fully approved' : l.status === 'Rejected' ? 'Rejected' : 'Cancelled';
+  const rej = (l.trail || []).slice().reverse().find((t) => t.action === 'Rejected');
 
   return (
     <Dlg open onClose={closeModal}>

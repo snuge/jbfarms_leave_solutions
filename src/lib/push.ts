@@ -1,8 +1,9 @@
 import { VAPID_PUBLIC_KEY } from './config';
 import { getDb, saveDb } from './db';
+import { supabase } from './supabase';
 
-// Web Push wrapper. In-app bell is the working channel; push activates
-// only when a VAPID key and server sender exist. Same contract as base.
+// Web Push wrapper. In-app bell + Supabase Realtime are the live channels;
+// push activates when a VAPID key and server sender exist.
 export function pushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window;
 }
@@ -52,10 +53,23 @@ export async function enablePush(userId: number | null, toast: (m: string) => vo
     const r = await swReg();
     if (!r) return null;
     const sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKey() as string });
-    const db = getDb();
-    db.pushSubs = db.pushSubs || [];
-    db.pushSubs.push({ userId, endpoint: sub.endpoint, at: new Date().toISOString().slice(0, 10) });
-    saveDb();
+    const raw = sub.toJSON();
+    if (supabase && userId != null) {
+      await supabase.from('push_subscriptions').upsert(
+        {
+          user_id: userId,
+          endpoint: sub.endpoint,
+          p256dh: raw.keys?.p256dh || '',
+          auth: raw.keys?.auth || '',
+        },
+        { onConflict: 'endpoint' },
+      );
+    } else {
+      const db = getDb();
+      db.pushSubs = db.pushSubs || [];
+      db.pushSubs.push({ userId, endpoint: sub.endpoint, at: new Date().toISOString().slice(0, 10) });
+      saveDb();
+    }
     toast('Push alerts on for this device.');
     return sub;
   } catch {
@@ -65,17 +79,29 @@ export async function enablePush(userId: number | null, toast: (m: string) => vo
 }
 
 export async function disablePush(userId: number | null, toast: (m: string) => void): Promise<boolean> {
+  let endpoint = '';
   try {
     const s = await currentPush();
-    if (s) await s.unsubscribe();
+    if (s) {
+      endpoint = s.endpoint;
+      await s.unsubscribe();
+    }
   } catch {
     /* ignore */
   }
   try {
-    const db = getDb();
-    if (db.pushSubs && userId != null) {
-      db.pushSubs = db.pushSubs.filter((p) => p.userId !== userId);
-      saveDb();
+    if (supabase && userId != null) {
+      if (endpoint) {
+        await supabase.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint);
+      } else {
+        await supabase.from('push_subscriptions').delete().eq('user_id', userId);
+      }
+    } else {
+      const db = getDb();
+      if (db.pushSubs && userId != null) {
+        db.pushSubs = db.pushSubs.filter((p) => p.userId !== userId);
+        saveDb();
+      }
     }
   } catch {
     /* ignore */

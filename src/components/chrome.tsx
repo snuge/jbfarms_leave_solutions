@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { User } from '../types';
 import { ICONS } from '../lib/icons';
 import { esc, fmt } from '../lib/core';
-import { canDecide, getDb, saveDb, useDb } from '../lib/db';
+import { canDecide, getDb, markAllNotificationsRead, markNotificationRead, useDb } from '../lib/db';
 import { leaveTargetView, runSearch, type SearchItem } from '../lib/search';
-import { navItemsFor, roleDisplay, useSession, type ViewKey } from '../state/session';
+import { navItemsFor, roleDisplay, roleLabel, useSession, type ViewKey } from '../state/session';
 import { useUI } from '../state/ui';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
@@ -41,6 +41,7 @@ export function Topbar({
   onOpenMobileNav: () => void;
 }) {
   const db = useDb();
+  const { mustChangePassword } = useSession();
   const { showView, setModal, view } = useUI();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -262,16 +263,14 @@ export function Topbar({
                   <div
                     key={n.id}
                     onClick={() => {
-                      if (!n.link) return;
-                      const d = getDb();
-                      const t = d.notifications.find((x) => x.id === n.id);
-                      if (t) t.read = true;
-                      saveDb();
+                      void markNotificationRead(n.id);
+                      if (!n.link || mustChangePassword) return;
                       setBellOpen(false);
+                      const d = getDb();
                       const l = n.link?.leaveId != null ? d.leaves.find((x) => x.id === n.link?.leaveId) : undefined;
                       if (n.link?.view) showView(n.link.view as ViewKey, l ? l.id : undefined);
                     }}
-                    className={`p-2.5 rounded-xl text-xs leading-relaxed ${n.link ? 'cursor-pointer' : ''} ${n.read ? 'hover:bg-gray-50 dark:hover:bg-zinc-800/70' : 'bg-emerald-50/70 dark:bg-emerald-500/10'}`}
+                    className={`p-2.5 rounded-xl text-xs leading-relaxed cursor-pointer ${n.read ? 'hover:bg-gray-50 dark:hover:bg-zinc-800/70' : 'bg-emerald-50/70 dark:bg-emerald-500/10'}`}
                   >
                     <div className="font-semibold text-gray-900 dark:text-gray-100">{n.title}</div>
                     <div className="text-gray-600 dark:text-zinc-300 mt-0.5">{n.body}</div>
@@ -284,11 +283,7 @@ export function Topbar({
                 variant="ghost"
                 className="w-full mt-2"
                 onClick={() => {
-                  const d = getDb();
-                  d.notifications.forEach((n) => {
-                    if (n.userId === user.id) n.read = true;
-                  });
-                  saveDb();
+                  void markAllNotificationsRead(user.id);
                   setBellOpen(false);
                 }}
               >
@@ -298,9 +293,11 @@ export function Topbar({
           ) : null}
         </div>
 
-        <Button variant="primary" size="sm" className="py-1.5! px-3!" onClick={() => setModal({ name: 'newLeave' })}>
-          + Request
-        </Button>
+        {!mustChangePassword ? (
+          <Button variant="primary" size="sm" className="py-1.5! px-3!" onClick={() => setModal({ name: 'newLeave' })}>
+            + Request
+          </Button>
+        ) : null}
 
         <button
           type="button"
@@ -311,7 +308,7 @@ export function Topbar({
           <Avatar name={user.name} photo={user.photo} size={28} fontSize={10.5} id="topAvatar" />
           <div className="hidden lg:block text-left leading-tight">
             <div id="topName" className="text-xs font-semibold text-gray-900 dark:text-gray-100">{user.name.split(' ')[0]}</div>
-            <div id="topRole" className="text-[10.5px] text-gray-400">{user.role.replace('_', ' ')}</div>
+            <div id="topRole" className="text-[10.5px] text-gray-400">{roleLabel(user.role, user.isGM)}</div>
           </div>
         </button>
       </div>
@@ -353,6 +350,8 @@ export function Sidebar({
   onToggle: () => void;
   onNavigate: () => void;
 }) {
+  useDb();
+  const { mustChangePassword } = useSession();
   const { showView, setModal, view } = useUI();
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const allNav = navItemsFor(user, ICONS);
@@ -378,20 +377,24 @@ export function Sidebar({
 
   const renderItem = (n: NonNullable<ReturnType<typeof byKey.get>>, indent = false) => {
     const active = view === n.key;
+    const locked = mustChangePassword && n.key !== 'settings';
     const label = SHORT_LABEL[n.key] ?? n.label;
     return (
       <button
         key={n.key}
         data-nav={n.key}
-        title={collapsed ? label : undefined}
+        disabled={locked}
+        title={locked ? 'Update your password in Settings first' : collapsed ? label : undefined}
         aria-label={label}
-        onClick={() => { showView(n.key); onNavigate(); }}
+        onClick={() => { if (!locked) { showView(n.key); onNavigate(); } }}
         className={`relative flex items-center gap-2.5 h-8.5 rounded-xl text-[12.5px] transition-colors ${
           collapsed ? 'justify-center px-0' : indent ? 'pl-8 pr-2.5' : 'px-2.5'
         } ${
-          active
-            ? 'bg-white/18 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
-            : 'text-emerald-50/80 hover:bg-white/10 hover:text-white font-medium'
+          locked
+            ? 'opacity-40 cursor-not-allowed text-emerald-100/60'
+            : active
+              ? 'bg-white/18 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+              : 'text-emerald-50/80 hover:bg-white/10 hover:text-white font-medium'
         }`}
       >
         {!indent || collapsed ? (

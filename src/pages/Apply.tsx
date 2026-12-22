@@ -3,7 +3,7 @@ import type { User } from '../types';
 import { annualNotice, fmt, stepLabel } from '../lib/core';
 import { typeKeyForName } from '../lib/config';
 import { balance, buildChainFor, deptSchedule, leaveEnd, nextWorkday, useDb, usedDays, workingDays } from '../lib/db';
-import { eligibleTypeKeys, eligibility } from '../lib/policy';
+import { eligibleLeaveTypes, eligibility } from '../lib/policy';
 import { submitLeave } from '../lib/workflow';
 import { Badge, Button, Card, INPUT_CLS } from '../components/ui';
 import { useUI } from '../state/ui';
@@ -13,24 +13,26 @@ const DAY_PRESETS = [1, 2, 3, 5, 10];
 export function Apply({ user }: { user: User }) {
   const db = useDb();
   const { toast, showView } = useUI();
-  const eligKeys = eligibleTypeKeys(user);
-  const applyTypes = db.types.filter((t) => t.active && eligKeys.includes(typeKeyForName(t.name) as never));
+  const applyTypes = eligibleLeaveTypes(user, db.types);
   const [type, setType] = useState(applyTypes[0]?.name ?? 'Annual Leave');
   const [start, setStart] = useState('');
   const [days, setDays] = useState('');
   const [reason, setReason] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
 
+  const effectiveType = applyTypes.some((t) => t.name === type) ? type : (applyTypes[0]?.name ?? 'Annual Leave');
   const daysN = Math.floor(+days || 0);
   const end = start && daysN > 0 ? leaveEnd(start, daysN, user.dept) : '';
   const wd = start && end ? workingDays(start, end, user.dept) : 0;
   const back = start && end ? nextWorkday(end, user.dept) : '';
-  const b = balance(user.id, type);
+  const year = start ? Number(start.slice(0, 4)) || new Date().getFullYear() : new Date().getFullYear();
+  const b = balance(user.id, effectiveType, year);
   const afterBal = Math.max(0, b.remaining - wd);
-  const tk = typeKeyForName(type);
-  const typeObj = db.types.find((x) => x.name === type);
-  const elig = eligibility(user, tk, usedDays(user.id, 'Annual Leave', 'Approved'));
+  const typeObj = db.types.find((x) => x.name === effectiveType);
+  const tk = typeObj?.key || typeKeyForName(effectiveType);
+  const elig = eligibility(user, tk, usedDays(user.id, 'Annual Leave', 'Approved', year), typeObj);
   const note = annualNotice(start, tk);
   const chainPreview = buildChainFor(user).chain;
 
@@ -39,45 +41,32 @@ export function Apply({ user }: { user: User }) {
       <form
         id="applyForm"
         className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           if (!start || !(daysN > 0)) {
             setErr('Select a start date and number of working days.');
             return;
           }
           const endDate = leaveEnd(start, daysN, user.dept);
-          if (file) {
-            const ok = /\.(pdf|jpg|jpeg|png)$/i.test(file.name);
-            if (!ok || file.size > 2 * 1024 * 1024) {
-              setErr('Document must be PDF, JPG, or PNG under 2 MB.');
-              return;
-            }
-          }
-          if (typeObj?.docRequired && !file) {
-            setErr(type + ' requires a supporting document.');
+          setSaving(true);
+          setErr('');
+          const r = await submitLeave({
+            userId: user.id,
+            type: effectiveType,
+            start,
+            end: endDate,
+            reason,
+            file,
+          });
+          setSaving(false);
+          if (!r.ok) {
+            setErr(r.message);
             return;
           }
-          const finish = (dataUrl: string) => {
-            const r = submitLeave({ userId: user.id, type, start, end: endDate, reason, doc: file?.name || '', docData: dataUrl });
-            if (!r.ok) {
-              setErr(r.message);
-              return;
-            }
-            setErr('');
-            setReason('');
-            setFile(null);
-            toast(r.message);
-            showView('myapps');
-          };
-          if (file && file.size <= 1536 * 1024) {
-            const r = new FileReader();
-            r.onload = () => finish(String(r.result || ''));
-            r.onerror = () => finish('');
-            r.readAsDataURL(file);
-          } else {
-            if (file) toast('File is large; only its name was kept.');
-            finish('');
-          }
+          setReason('');
+          setFile(null);
+          toast(r.message);
+          showView('myapps', r.id);
         }}
       >
         {/* Left: Guided Form */}
@@ -94,12 +83,13 @@ export function Apply({ user }: { user: User }) {
             <div className="text-xs font-semibold text-gray-700 dark:text-zinc-300 mb-2">1. Select leave category</div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {applyTypes.map((t) => {
-                const tb = balance(user.id, t.name);
-                const active = type === t.name;
+                const tb = balance(user.id, t.name, year);
+                const active = effectiveType === t.name;
                 return (
                   <button
                     key={t.id}
                     type="button"
+                    disabled={saving}
                     onClick={() => setType(t.name)}
                     className={`p-3 rounded-xl border text-left transition-all ${
                       active
@@ -129,11 +119,11 @@ export function Apply({ user }: { user: User }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="grid gap-1 text-[11px] font-medium text-gray-500 dark:text-zinc-400">
                 Start date
-                <input required type="date" name="start" className={INPUT_CLS} value={start} onChange={(e) => setStart(e.target.value)} />
+                <input required type="date" name="start" className={INPUT_CLS} value={start} onChange={(e) => setStart(e.target.value)} disabled={saving} />
               </label>
               <label className="grid gap-1 text-[11px] font-medium text-gray-500 dark:text-zinc-400">
                 Working days
-                <input required type="number" name="days" min={1} max={60} placeholder="e.g. 3" className={INPUT_CLS} value={days} onChange={(e) => setDays(e.target.value)} />
+                <input required type="number" name="days" min={1} max={180} placeholder="e.g. 3" className={INPUT_CLS} value={days} onChange={(e) => setDays(e.target.value)} disabled={saving} />
               </label>
               <label className="grid gap-1 text-[11px] font-medium text-gray-500 dark:text-zinc-400">
                 End date (auto)
@@ -146,6 +136,7 @@ export function Apply({ user }: { user: User }) {
                 <button
                   key={d}
                   type="button"
+                  disabled={saving}
                   onClick={() => setDays(String(d))}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
                     daysN === d
@@ -167,6 +158,7 @@ export function Apply({ user }: { user: User }) {
                 required
                 name="reason"
                 rows={3}
+                disabled={saving}
                 placeholder="Brief note for your manager..."
                 className={INPUT_CLS}
                 value={reason}
@@ -187,6 +179,7 @@ export function Apply({ user }: { user: User }) {
                   name="doc"
                   accept=".pdf,.jpg,.jpeg,.png"
                   className="hidden"
+                  disabled={saving}
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
                 {file ? (
@@ -203,7 +196,7 @@ export function Apply({ user }: { user: User }) {
                 ) : (
                   <>
                     <span className="text-xs font-semibold text-gray-700 dark:text-zinc-200">Click to attach file</span>
-                    <span className="text-[11px] text-gray-400 mt-0.5">PDF, JPG, or PNG · Max 2 MB</span>
+                    <span className="text-[11px] text-gray-400 mt-0.5">PDF, JPG, or PNG · Max 5 MB</span>
                   </>
                 )}
               </label>
@@ -222,7 +215,7 @@ export function Apply({ user }: { user: User }) {
 
           {/* Balance Impact */}
           <div className="rounded-xl bg-[#f4f9f5] dark:bg-white/[0.03] border border-emerald-950/[0.07] dark:border-white/[0.07] p-3.5">
-            <div className="text-[11px] text-gray-500 dark:text-zinc-400">{type} balance</div>
+            <div className="text-[11px] text-gray-500 dark:text-zinc-400">{effectiveType} balance ({year})</div>
             <div className="flex items-baseline justify-between mt-1">
               <div className="text-xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">
                 {wd > 0 ? `${afterBal}d` : `${b.remaining}d`}
@@ -251,6 +244,10 @@ export function Apply({ user }: { user: User }) {
             <div className="rounded-xl bg-red-50 dark:bg-red-500/10 px-3 py-2 text-[11px] text-red-700 dark:text-red-300 font-medium">
               Not eligible: {elig.reason}
             </div>
+          ) : elig.unpaid ? (
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+              {elig.reason}
+            </div>
           ) : null}
           {note ? (
             <div className="rounded-xl bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300 font-medium">
@@ -271,8 +268,8 @@ export function Apply({ user }: { user: User }) {
             </div>
           </div>
 
-          <Button type="submit" variant="primary" className="w-full py-2.5!">
-            Submit Leave Request
+          <Button type="submit" variant="primary" disabled={saving} className="w-full py-2.5!">
+            {saving ? 'Submitting...' : 'Submit Leave Request'}
           </Button>
         </Card>
       </form>
