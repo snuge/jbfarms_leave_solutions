@@ -1,11 +1,30 @@
 import { useState } from 'react';
+import { DEFAULT_PASSWORD, ENABLE_QUICK_SIGN_IN } from '../lib/config';
 import { useSession } from '../state/session';
+
+const QUICK_PERSONAS = [
+  { label: 'General Manager', reg: 'JB1059', name: 'Adebayo Falana' },
+  { label: 'HR Manager', reg: 'JB1001', name: 'Adaeze Okafor' },
+  { label: 'HR Officer', reg: 'JB1007', name: 'Mia Torres' },
+  { label: 'Dept Manager', reg: 'JB1009', name: 'Olumide Bakare' },
+  { label: 'Supervisor', reg: 'JB1010', name: 'Bola Adeyemi' },
+  { label: 'Employee', reg: 'JB1011', name: 'Tunde Alabi' },
+] as const;
 
 export function Login() {
   const { signIn, signingIn, loginError } = useSession();
   const [reg, setReg] = useState('');
   const [pw, setPw] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const [quickReg, setQuickReg] = useState<string | null>(null);
+
+  async function handleQuickSignIn(regNum: string) {
+    setQuickReg(regNum);
+    setReg(regNum);
+    setPw(DEFAULT_PASSWORD);
+    await signIn(regNum, DEFAULT_PASSWORD);
+    setQuickReg(null);
+  }
 
   return (
     <div
@@ -29,7 +48,7 @@ export function Login() {
 
       {/* Glass split card */}
       <div
-        className="relative z-10 w-[min(900px,95vw)] grid grid-cols-1 md:grid-cols-[1.05fr_0.95fr] rounded-[20px] overflow-hidden border border-white/75"
+        className="relative z-10 w-[min(940px,95vw)] grid grid-cols-1 md:grid-cols-[1.08fr_0.92fr] rounded-[20px] overflow-hidden border border-white/75"
         style={{
           background: 'linear-gradient(135deg, rgba(255,255,255,0.74), rgba(255,255,255,0.46) 42%, rgba(255,255,255,0.62))',
           backdropFilter: 'blur(20px) saturate(180%) brightness(1.06)',
@@ -37,37 +56,69 @@ export function Login() {
           boxShadow: '0 10px 34px rgba(30,60,45,0.14), inset 0 1px 0 rgba(255,255,255,0.95)',
         }}
       >
-        {/* Left column: JB Farms brand panel */}
+        {/* Left column: JB Farms brand panel + temporary build-mode Quick Sign-In */}
         <div
-          className="p-8 flex flex-col justify-between gap-7 text-[#123c2b]"
+          className="p-7 flex flex-col justify-between gap-6 text-[#123c2b]"
           style={{
             background: 'linear-gradient(150deg, rgba(238,245,238,0.94), rgba(216,233,222,0.9))',
             backdropFilter: 'blur(12px)',
           }}
         >
-          <div className="flex flex-col items-center text-center pt-4">
+          <div className="flex flex-col items-center text-center pt-2">
             <img
               src="/assets/logo/logo-full.svg"
               alt="JB Farms Limited logo"
-              className="w-[min(220px,64%)] h-auto block"
+              className="w-[min(210px,62%)] h-auto block"
             />
           </div>
 
-          <div className="rounded-2xl bg-white/72 border border-[#046a38]/12 p-4 flex flex-col gap-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#046a38]">
-              Staff Leave Portal
+          {ENABLE_QUICK_SIGN_IN ? (
+            <div className="rounded-2xl bg-white/72 border border-[#046a38]/12 p-3.5">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#123c2b]">Quick Sign-In</span>
+                <span className="text-[10.5px] font-medium text-[#4b6358]">Build mode · 6 roles</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                {QUICK_PERSONAS.map((p) => {
+                  const busy = signingIn && quickReg === p.reg;
+                  return (
+                    <button
+                      key={p.reg}
+                      type="button"
+                      disabled={signingIn}
+                      onClick={() => void handleQuickSignIn(p.reg)}
+                      className="text-left rounded-xl border border-[#c8dcd1] bg-white/90 hover:border-[#046a38] hover:bg-[#edf7f1] px-2.5 py-2 transition-colors disabled:opacity-60"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[11px] font-bold text-[#046a38] truncate">
+                          {busy ? 'Signing in...' : p.label}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#557063] shrink-0">{p.reg}</span>
+                      </div>
+                      <div className="text-[11px] text-[#1f3b2e] truncate mt-0.5">{p.name}</div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <p className="text-xs leading-relaxed text-[#2c4a3d] m-0">
-              Submit leave requests, track multi-stage approvals, view department schedules, and download approved leave letters.
-            </p>
-            <div className="pt-2 mt-1 border-t border-[#046a38]/10 text-[11px] text-[#4b6358]">
-              First-time accounts are prompted to set a personal password immediately after sign-in. Contact HR if you need a password reset.
+          ) : (
+            <div className="rounded-2xl bg-white/72 border border-[#046a38]/12 p-4 flex flex-col gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#046a38]">
+                Staff Leave Portal
+              </div>
+              <p className="text-xs leading-relaxed text-[#2c4a3d] m-0">
+                Submit leave requests, track multi-stage approvals, view department schedules, and download approved leave letters.
+              </p>
+              <div className="pt-2 mt-1 border-t border-[#046a38]/10 text-[11px] text-[#4b6358]">
+                First-time accounts are prompted to set a personal password immediately after sign-in. Contact HR if you need a password reset.
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Right column: Sign-in form + Eye toggle */}
-        <div className="p-7 md:p-9 bg-white/65 flex flex-col justify-center">
+        <div className="p-7 md:p-8 bg-white/65 flex flex-col justify-center">
           <h2 className="text-[22px] font-semibold tracking-tight text-[#123c2b] m-0">Sign in</h2>
           <p className="text-[13px] text-[#4b6358] mt-1 mb-0">
             Use your JB registration number or work email.

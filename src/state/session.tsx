@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Role, User } from '../types';
-import { DEFAULT_PASSWORD, FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN, ROLE_LABELS } from '../lib/config';
+import { DEFAULT_PASSWORD, ENABLE_QUICK_SIGN_IN, FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN, ROLE_LABELS } from '../lib/config';
 import { hashPassword, isValidReg, normalizeReg } from '../lib/core';
 import {
   canDecide, clearSyncedDb, getDb, hydrateFromSupabase, saveDb,
@@ -378,7 +378,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
-  const enforcePwRotation = db.settings?.policy?.forcePasswordChangeOnFirstLogin ?? FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN;
+  const enforcePwRotation =
+    !ENABLE_QUICK_SIGN_IN &&
+    (db.settings?.policy?.forcePasswordChangeOnFirstLogin ?? FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN);
   const mustChangePassword = Boolean(user && enforcePwRotation && user.must_change_password);
 
   const value = useMemo(

@@ -4,6 +4,8 @@ export const STORE_KEY = 'jbfarms-v13';
 export const LEGACY_STORE_KEYS = ['jbfarms-v12'];
 export const DEFAULT_PASSWORD = 'password';
 export const FORCE_PASSWORD_CHANGE_ON_FIRST_LOGIN = true;
+// Temporary build-phase toggle: flip to false before final launch to remove Quick Sign-In and re-enable forced first-login password rotation.
+export const ENABLE_QUICK_SIGN_IN = true;
 export const APP_VERSION = 'V15';
 export const VAPID_PUBLIC_KEY: string | null = null;
 export const ANNUAL_NOTICE_DAYS = 14;
